@@ -62,20 +62,33 @@ class DirectorService:
         mode: str,
         pre_game_prompt: str | None,
         player_rating: int = 1500,
+        weakness_profile: list[dict[str, object]] | dict[str, object] | None = None,
+        strength_profile: list[dict[str, object]] | dict[str, object] | None = None,
     ) -> dict[str, object]:
         if not self.api_key:
-            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+            return self._fallback_bias(
+                mode,
+                pre_game_prompt,
+                player_rating,
+                weakness_profile,
+                strength_profile,
+            )
 
         try:
             model = genai.GenerativeModel("gemini-1.5-flash")
+            weakness_dump = json.dumps(weakness_profile) if weakness_profile else "None"
+            strength_dump = json.dumps(strength_profile) if strength_profile else "None"
             prompt = (
                 "You are the ChessBud Director. Configure initial chess engine bias parameters "
                 "for a Sparring Session based on:\n"
                 f"- Sparring Mode: {mode}\n"
                 f"- Pre-Game Prompt: {pre_game_prompt or 'None'}\n"
-                f"- Player Rating: {player_rating}\n\n"
+                f"- Player Rating: {player_rating}\n"
+                f"- Weakness Profile: {weakness_dump}\n"
+                f"- Strength Profile: {strength_dump}\n\n"
                 "Return a JSON object with: style (aggressive, solid, positional, tactical), "
-                "focus (brief text), opening_restrictions (list of strings or empty), "
+                "focus (brief text), preferred_files (e.g. ['a', 'b', 'c'] for queenside, "
+                "['f', 'g', 'h'] for kingside, or empty list), opening_restrictions (list of str), "
                 "piece_square_bias (dict or empty)."
             )
             response = await model.generate_content_async(prompt)
@@ -85,25 +98,72 @@ class DirectorService:
                 end = text.rindex("}") + 1
                 parsed = json.loads(text[start:end])
                 if isinstance(parsed, dict):
-                    return cast(dict[str, object], parsed)
-            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+                    res = cast(dict[str, object], parsed)
+                    if weakness_profile:
+                        res["weakness_profile"] = weakness_profile
+                    if strength_profile:
+                        res["strength_profile"] = strength_profile
+                    return res
+            return self._fallback_bias(
+                mode,
+                pre_game_prompt,
+                player_rating,
+                weakness_profile,
+                strength_profile,
+            )
         except Exception:
-            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+            return self._fallback_bias(
+                mode,
+                pre_game_prompt,
+                player_rating,
+                weakness_profile,
+                strength_profile,
+            )
 
     def _fallback_bias(
         self,
         mode: str,
         pre_game_prompt: str | None,
         player_rating: int,
+        weakness_profile: list[dict[str, object]] | dict[str, object] | None = None,
+        strength_profile: list[dict[str, object]] | dict[str, object] | None = None,
     ) -> dict[str, object]:
-        return {
+        bias: dict[str, object] = {
             "mode": mode,
             "style": "solid" if "solid" in (pre_game_prompt or "").lower() else "balanced",
             "focus": pre_game_prompt or "Standard sparring session",
             "target_elo": player_rating,
+            "preferred_files": [],
             "opening_restrictions": [],
             "piece_square_bias": {},
         }
+
+        combined_text = (
+            f"{pre_game_prompt or ''} "
+            f"{json.dumps(weakness_profile) if weakness_profile else ''} "
+            f"{json.dumps(strength_profile) if strength_profile else ''}"
+        ).lower()
+
+        if weakness_profile:
+            bias["weakness_profile"] = weakness_profile
+            bias["style"] = "aggressive"
+            bias["focus"] = "Targeting player weakness patterns"
+
+        if strength_profile:
+            bias["strength_profile"] = strength_profile
+            bias["style"] = "solid"
+            bias["focus"] = "Testing player strengths under solid resistance"
+
+        if "queenside" in combined_text:
+            bias["preferred_files"] = ["a", "b", "c"]
+            bias["focus"] = "Targeting queenside structures and patterns"
+        elif "kingside" in combined_text:
+            bias["preferred_files"] = ["f", "g", "h"]
+            bias["focus"] = "Targeting kingside structures and patterns"
+        elif "center" in combined_text or "central" in combined_text:
+            bias["preferred_files"] = ["d", "e"]
+
+        return bias
 
     async def produce_midgame_bias(
         self,

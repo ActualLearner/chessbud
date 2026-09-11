@@ -1,3 +1,6 @@
+import uuid
+from datetime import UTC, datetime
+
 from backend.sparring.models import SparringMode
 from fastapi.testclient import TestClient
 
@@ -253,3 +256,157 @@ def test_opening_drill_session(client: TestClient) -> None:
         init_msg = ws.receive_json()
         assert init_msg["type"] == "init"
         assert init_msg["fen"] == expected_fen
+
+
+def test_weakness_targeting_queenside_bias_and_engine_moves(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "weaknessplayer@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "weaknessplayer@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "weakness_targeting",
+            "focus_area": "queenside pawn storms",
+            "relative_difficulty": 0,
+            "player_color": "black",
+        },
+    )
+    assert create_res.status_code == 201
+    create_data = create_res.json()
+    session_id = create_data["session_id"]
+    director_bias = create_data["director_bias"]
+
+    # Assert Director produces bias parameters referencing queenside patterns
+    assert director_bias is not None
+    assert "a" in director_bias.get("preferred_files", [])
+    assert "b" in director_bias.get("preferred_files", [])
+    assert "c" in director_bias.get("preferred_files", [])
+    assert "queenside" in str(director_bias).lower()
+
+    # Assert engine moves over first 10 plies show meaningful bias toward queenside weakness area
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+        assert init_msg["director_bias"]["preferred_files"] == ["a", "b", "c"]
+
+        engine_sans: list[str] = []
+
+        player_moves = ["e5", "Nc6", "Nf6", "d6", "Be7"]
+        for p_move in player_moves:
+            engine_msg = ws.receive_json()
+            assert engine_msg["type"] == "move"
+            engine_sans.append(engine_msg["san"])
+
+            ws.send_json({"type": "move", "san": p_move})
+            p_ack = ws.receive_json()
+            assert p_ack["type"] == "move"
+
+        assert len(engine_sans) == 5
+        queenside_engine_moves = sum(
+            1 for s in engine_sans if any(col in s for col in ["a", "b", "c"])
+        )
+        assert queenside_engine_moves >= 3
+
+
+def test_strength_testing_session(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "strengthplayer@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "strengthplayer@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "strength_testing",
+            "focus_area": "Sicilian Defense",
+            "relative_difficulty": 0,
+            "player_color": "white",
+        },
+    )
+    assert create_res.status_code == 201
+    create_data = create_res.json()
+    session_id = create_data["session_id"]
+    director_bias = create_data["director_bias"]
+
+    assert director_bias is not None
+    assert director_bias.get("style") == "solid"
+    assert "strength" in str(director_bias).lower()
+
+    session_info = client.get(f"/api/sparring/sessions/{session_id}", headers=headers).json()
+    assert session_info["mode"] == "strength_testing"
+    assert session_info["focus_area"] == "Sicilian Defense"
+
+
+def test_weakness_targeting_from_insights_history(client: TestClient) -> None:
+    # Register and login player
+    reg_resp = client.post(
+        "/api/auth/register",
+        json={"email": "historyplayer@example.com", "password": "securepassword"},
+    )
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    caro_pgn = """[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2026.01.01"]
+[White "Opponent"]
+[Black "historyplayer"]
+[Result "1-0"]
+[ECO "B12"]
+[Opening "Caro-Kann Defense"]
+[Termination "Opponent won"]
+
+1. e4 c6 2. d4 d5 3. e5 Bf5 1-0
+"""
+    # Seed games directly in database
+    from backend.core import database
+    from backend.data_sources.models import Game, PlayerColor
+    from sqlmodel import Session
+
+    with Session(database.engine) as session:
+        for i in range(3):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"history_caro_{i}",
+                    pgn=caro_pgn,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    # Start weakness targeting session without specifying focus_area
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "weakness_targeting",
+            "relative_difficulty": 0,
+            "player_color": "white",
+        },
+    )
+    assert create_res.status_code == 201
+    create_data = create_res.json()
+    director_bias = create_data["director_bias"]
+    assert director_bias is not None
+    assert director_bias.get("weakness_profile") is not None
+    assert "caro-kann" in str(director_bias).lower()

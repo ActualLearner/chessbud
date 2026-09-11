@@ -113,6 +113,7 @@ describe("Sparring Setup & Session", () => {
         {
           body: {
             mode: "freeform",
+            focus_area: null,
             relative_difficulty: 0,
             pre_game_prompt: null,
             mid_game_prompting_enabled: true,
@@ -122,6 +123,34 @@ describe("Sparring Setup & Session", () => {
         }
       );
       expect(mockNavigate).toHaveBeenCalledWith("/sparring/11111111-2222-3333-4444-555555555555");
+    });
+  });
+
+  it("handles weakness targeting mode in SparringSetup with focus param", async () => {
+    const user = userEvent.setup();
+    const postSpy = vi.spyOn(api, "POST").mockResolvedValueOnce({
+      data: {
+        session_id: "weakness-session-uuid",
+      },
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderWithProviders(<SparringSetup />);
+
+    const modeSelect = screen.getByLabelText(/Sparring Mode/i);
+    await user.selectOptions(modeSelect, "weakness_targeting");
+
+    await user.click(screen.getByRole("button", { name: /Start Sparring Session/i }));
+
+    await waitFor(() => {
+      const calls = postSpy.mock.calls;
+      expect(calls.length).toBe(1);
+      const call = calls[0];
+      expect(call?.[0]).toBe("/api/sparring/sessions");
+      const body = call?.[1]?.body as { mode: string };
+      expect(body.mode).toBe("weakness_targeting");
+      expect(mockNavigate).toHaveBeenCalledWith("/sparring/weakness-session-uuid");
     });
   });
 

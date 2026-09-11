@@ -112,14 +112,46 @@ describe("InsightsView", () => {
     expect(screen.getByText("Caro-Kann Defense Struggle")).toBeInTheDocument();
     expect(screen.getByText("Confidence: High")).toBeInTheDocument();
 
+    const postSpy = vi.spyOn(api, "POST").mockImplementation((path, init) => {
+      if (path === "/api/sparring/sessions") {
+        const body = init?.body as { mode: string; focus_area: string };
+        const sessId =
+          body.mode === "strength_testing" ? "sess-strength-123" : "sess-weakness-456";
+        return Promise.resolve({
+          data: {
+            session_id: sessId,
+          },
+          error: undefined,
+          response: new Response(),
+        });
+      }
+      return Promise.resolve({
+        data: undefined,
+        error: undefined,
+        response: new Response(),
+      });
+    });
+
     const testStrengthBtn = screen.getByRole("button", { name: /Test This Strength/i });
     const sparWeaknessBtn = screen.getByRole("button", { name: /Spar Against This Weakness/i });
 
     await user.click(testStrengthBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/sparring?mode=Strength+Testing&focus=Sicilian%20Defense");
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    const firstCall = postSpy.mock.calls[0];
+    expect(firstCall?.[0]).toBe("/api/sparring/sessions");
+    const firstBody = firstCall?.[1]?.body as { mode: string; focus_area: string };
+    expect(firstBody.mode).toBe("strength_testing");
+    expect(firstBody.focus_area).toBe("Sicilian Defense");
+    expect(mockNavigate).toHaveBeenCalledWith("/sparring/sess-strength-123");
 
     await user.click(sparWeaknessBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/sparring?mode=Weakness+Targeting&focus=Caro-Kann%20Defense");
+    expect(postSpy).toHaveBeenCalledTimes(2);
+    const secondCall = postSpy.mock.calls[1];
+    expect(secondCall?.[0]).toBe("/api/sparring/sessions");
+    const secondBody = secondCall?.[1]?.body as { mode: string; focus_area: string };
+    expect(secondBody.mode).toBe("weakness_targeting");
+    expect(secondBody.focus_area).toBe("Caro-Kann Defense");
+    expect(mockNavigate).toHaveBeenCalledWith("/sparring/sess-weakness-456");
   });
 
   it("filters by data source when toggled", async () => {

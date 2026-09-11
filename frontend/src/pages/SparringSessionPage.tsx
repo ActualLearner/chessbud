@@ -162,6 +162,11 @@ export function SparringSessionPage() {
           <span>
             Playing as: <strong>{playerColor}</strong>
           </span>
+          {sessionData?.focus_area && (
+            <span>
+              Focus: <strong>{sessionData.focus_area}</strong>
+            </span>
+          )}
           <span>
             Turn: <strong>{turn}</strong>
           </span>

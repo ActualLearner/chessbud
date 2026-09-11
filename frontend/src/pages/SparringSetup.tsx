@@ -137,6 +137,7 @@ export function SparringSetup() {
       const res = await api.POST("/api/sparring/sessions", {
         body: {
           mode,
+          focus_area: initialFocus ?? null,
           relative_difficulty: relativeDifficulty,
           pre_game_prompt: preGamePrompt.trim() ? preGamePrompt.trim() : null,
           mid_game_prompting_enabled: midGamePromptingEnabled,

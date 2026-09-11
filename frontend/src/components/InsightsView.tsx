@@ -43,12 +43,56 @@ export function InsightsView({ sources }: InsightsViewProps) {
     });
   };
 
-  const handleSparWeakness = (focusArea: string) => {
-    void navigate(`/sparring?mode=Weakness+Targeting&focus=${encodeURIComponent(focusArea)}`);
+  const [launchingFocus, setLaunchingFocus] = useState<string | null>(null);
+
+  const handleSparWeakness = async (focusArea: string) => {
+    try {
+      setLaunchingFocus(focusArea);
+      const res = await api.POST("/api/sparring/sessions", {
+        body: {
+          mode: "weakness_targeting",
+          focus_area: focusArea,
+          pre_game_prompt: `Focus area: ${focusArea}`,
+          relative_difficulty: 0,
+          mid_game_prompting_enabled: true,
+          player_color: "white",
+        },
+      });
+      if (res.data?.session_id) {
+        void navigate(`/sparring/${res.data.session_id}`);
+      } else {
+        void navigate(`/sparring?mode=weakness_targeting&focus=${encodeURIComponent(focusArea)}`);
+      }
+    } catch {
+      void navigate(`/sparring?mode=weakness_targeting&focus=${encodeURIComponent(focusArea)}`);
+    } finally {
+      setLaunchingFocus(null);
+    }
   };
 
-  const handleTestStrength = (focusArea: string) => {
-    void navigate(`/sparring?mode=Strength+Testing&focus=${encodeURIComponent(focusArea)}`);
+  const handleTestStrength = async (focusArea: string) => {
+    try {
+      setLaunchingFocus(focusArea);
+      const res = await api.POST("/api/sparring/sessions", {
+        body: {
+          mode: "strength_testing",
+          focus_area: focusArea,
+          pre_game_prompt: `Focus area: ${focusArea}`,
+          relative_difficulty: 0,
+          mid_game_prompting_enabled: true,
+          player_color: "white",
+        },
+      });
+      if (res.data?.session_id) {
+        void navigate(`/sparring/${res.data.session_id}`);
+      } else {
+        void navigate(`/sparring?mode=strength_testing&focus=${encodeURIComponent(focusArea)}`);
+      }
+    } catch {
+      void navigate(`/sparring?mode=strength_testing&focus=${encodeURIComponent(focusArea)}`);
+    } finally {
+      setLaunchingFocus(null);
+    }
   };
 
   return (
@@ -133,11 +177,14 @@ export function InsightsView({ sources }: InsightsViewProps) {
                       <button
                         type="button"
                         className="btn-action btn-strength"
+                        disabled={launchingFocus === item.focus_area}
                         onClick={() => {
-                          handleTestStrength(item.focus_area);
+                          void handleTestStrength(item.focus_area);
                         }}
                       >
-                        Test This Strength
+                        {launchingFocus === item.focus_area
+                          ? "Launching..."
+                          : "Test This Strength"}
                       </button>
                     </article>
                   ))}
@@ -162,11 +209,14 @@ export function InsightsView({ sources }: InsightsViewProps) {
                       <button
                         type="button"
                         className="btn-action btn-weakness"
+                        disabled={launchingFocus === item.focus_area}
                         onClick={() => {
-                          handleSparWeakness(item.focus_area);
+                          void handleSparWeakness(item.focus_area);
                         }}
                       >
-                        Spar Against This Weakness
+                        {launchingFocus === item.focus_area
+                          ? "Launching..."
+                          : "Spar Against This Weakness"}
                       </button>
                     </article>
                   ))}

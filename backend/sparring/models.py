@@ -16,6 +16,7 @@ class SparringMode(enum.StrEnum):
 
 class SparringSessionBase(SQLModel):
     mode: SparringMode = Field(default=SparringMode.freeform)
+    focus_area: str | None = Field(default=None)
     relative_difficulty: int = Field(default=0)
     pre_game_prompt: str | None = Field(default=None)
     mid_game_prompting_enabled: bool = Field(default=True)
@@ -32,6 +33,7 @@ class SparringSession(SparringSessionBase, table=True):
     opening_eco: str | None = Field(default=None)
     opening_name: str | None = Field(default=None)
     opening_pgn: str | None = Field(default=None)
+    director_bias: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     ended_at: datetime | None = Field(default=None)
 
@@ -48,3 +50,4 @@ class CreateSparringSessionRequest(SparringSessionBase):
 
 class CreateSparringSessionResponse(SQLModel):
     session_id: uuid.UUID
+    director_bias: dict[str, object] | None = None

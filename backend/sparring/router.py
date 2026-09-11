@@ -1,15 +1,17 @@
 import io
+import json
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import chess
 import chess.pgn
 from backend.auth.deps import get_current_player
 from backend.core import database
 from backend.core.database import get_session
-from backend.data_sources.models import PlayerColor
+from backend.data_sources.models import Game, PlayerColor
 from backend.director.service import director_service
 from backend.engine.service import engine_service
+from backend.insights.engine import compute_insights
 from backend.players.models import Player
 from backend.sparring.models import (
     CreateSparringSessionRequest,
@@ -93,9 +95,121 @@ async def create_sparring_session(
         if pgn_game:
             initial_pgn = str(pgn_game)
 
+    weakness_profile: list[dict[str, object]] | None = None
+    strength_profile: list[dict[str, object]] | None = None
+
+    if request.mode in (SparringMode.weakness_targeting, SparringMode.strength_testing):
+        games = session.exec(select(Game).where(Game.player_id == current_player.id)).all()
+        _, strengths, weaknesses = compute_insights(games)
+
+        if request.mode == SparringMode.weakness_targeting:
+            weakness_profile = [
+                {
+                    "id": w.id,
+                    "category": w.category,
+                    "title": w.title,
+                    "description": w.description,
+                    "metric": w.metric,
+                    "focus_area": w.focus_area,
+                }
+                for w in weaknesses
+            ]
+            if request.focus_area:
+                existing = next(
+                    (
+                        w
+                        for w in weakness_profile
+                        if str(w.get("focus_area", "")).lower() == request.focus_area.lower()
+                    ),
+                    None,
+                )
+                if existing:
+                    weakness_profile.remove(existing)
+                    weakness_profile.insert(0, existing)
+                else:
+                    weakness_profile.insert(
+                        0,
+                        {
+                            "id": "targeted-focus",
+                            "category": "Tactical",
+                            "title": f"Weakness: {request.focus_area}",
+                            "description": f"Targeted weakness focus: {request.focus_area}",
+                            "metric": "Targeted focus",
+                            "focus_area": request.focus_area,
+                        },
+                    )
+            elif not weakness_profile and request.pre_game_prompt:
+                weakness_profile = [
+                    {
+                        "id": "prompt-focus",
+                        "category": "Tactical",
+                        "title": request.pre_game_prompt,
+                        "description": request.pre_game_prompt,
+                        "metric": "From prompt",
+                        "focus_area": request.pre_game_prompt,
+                    }
+                ]
+
+        elif request.mode == SparringMode.strength_testing:
+            strength_profile = [
+                {
+                    "id": s.id,
+                    "category": s.category,
+                    "title": s.title,
+                    "description": s.description,
+                    "metric": s.metric,
+                    "focus_area": s.focus_area,
+                }
+                for s in strengths
+            ]
+            if request.focus_area:
+                existing = next(
+                    (
+                        s
+                        for s in strength_profile
+                        if str(s.get("focus_area", "")).lower() == request.focus_area.lower()
+                    ),
+                    None,
+                )
+                if existing:
+                    strength_profile.remove(existing)
+                    strength_profile.insert(0, existing)
+                else:
+                    strength_profile.insert(
+                        0,
+                        {
+                            "id": "targeted-focus",
+                            "category": "Strength",
+                            "title": f"Strength: {request.focus_area}",
+                            "description": f"Testing strength: {request.focus_area}",
+                            "metric": "Targeted strength",
+                            "focus_area": request.focus_area,
+                        },
+                    )
+            elif not strength_profile and request.pre_game_prompt:
+                strength_profile = [
+                    {
+                        "id": "prompt-focus",
+                        "category": "Strength",
+                        "title": request.pre_game_prompt,
+                        "description": request.pre_game_prompt,
+                        "metric": "From prompt",
+                        "focus_area": request.pre_game_prompt,
+                    }
+                ]
+
+    bias = await director_service.produce_initial_bias(
+        mode=str(request.mode),
+        pre_game_prompt=request.pre_game_prompt,
+        player_rating=1500 + request.relative_difficulty,
+        weakness_profile=weakness_profile,
+        strength_profile=strength_profile,
+    )
+
     sparring_session = SparringSession(
         player_id=current_player.id,
         mode=request.mode,
+        focus_area=request.focus_area,
         relative_difficulty=request.relative_difficulty,
         pre_game_prompt=request.pre_game_prompt,
         mid_game_prompting_enabled=mid_game,
@@ -104,19 +218,16 @@ async def create_sparring_session(
         opening_name=opening_name,
         opening_pgn=opening_pgn,
         pgn=initial_pgn,
+        director_bias=json.dumps(bias),
     )
     session.add(sparring_session)
     session.commit()
     session.refresh(sparring_session)
 
-    # Trigger Director initial bias calculation
-    await director_service.produce_initial_bias(
-        mode=str(request.mode),
-        pre_game_prompt=request.pre_game_prompt,
-        player_rating=1500 + request.relative_difficulty,
+    return CreateSparringSessionResponse(
+        session_id=sparring_session.id,
+        director_bias=bias,
     )
-
-    return CreateSparringSessionResponse(session_id=sparring_session.id)
 
 
 @router.get("/sessions/{session_id}", response_model=SparringSession)
@@ -163,11 +274,23 @@ async def websocket_sparring(
                 for m in pgn_game.mainline_moves():
                     board.push(m)
 
-        bias = await director_service.produce_initial_bias(
-            mode=str(sparring_session.mode),
-            pre_game_prompt=sparring_session.pre_game_prompt,
-            player_rating=1500 + sparring_session.relative_difficulty,
-        )
+        bias: dict[str, object]
+        if sparring_session.director_bias:
+            try:
+                parsed_bias = json.loads(sparring_session.director_bias)
+                bias = cast(dict[str, object], parsed_bias) if isinstance(parsed_bias, dict) else {}
+            except Exception:
+                bias = await director_service.produce_initial_bias(
+                    mode=str(sparring_session.mode),
+                    pre_game_prompt=sparring_session.pre_game_prompt,
+                    player_rating=1500 + sparring_session.relative_difficulty,
+                )
+        else:
+            bias = await director_service.produce_initial_bias(
+                mode=str(sparring_session.mode),
+                pre_game_prompt=sparring_session.pre_game_prompt,
+                player_rating=1500 + sparring_session.relative_difficulty,
+            )
 
         if sparring_session.result:
             await websocket.send_json(
@@ -185,6 +308,7 @@ async def websocket_sparring(
                 "type": "init",
                 "fen": board.fen(),
                 "turn": "white" if board.turn == chess.WHITE else "black",
+                "director_bias": bias,
             }
         )
 
@@ -333,6 +457,9 @@ async def websocket_sparring(
                         prompt=prompt_text,
                         current_bias=bias,
                     )
+                    sparring_session.director_bias = json.dumps(bias)
+                    db_session.add(sparring_session)
+                    db_session.commit()
                     await websocket.send_json(
                         {
                             "type": "prompt_acknowledged",
