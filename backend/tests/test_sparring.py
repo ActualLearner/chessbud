@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import UTC, datetime
 
@@ -410,3 +411,100 @@ def test_weakness_targeting_from_insights_history(client: TestClient) -> None:
     assert director_bias is not None
     assert director_bias.get("weakness_profile") is not None
     assert "caro-kann" in str(director_bias).lower()
+
+
+def test_progressive_hint_system(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "hintplayer@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "hintplayer@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "freeform",
+            "relative_difficulty": 0,
+            "player_color": "white",
+        },
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+
+        # 1. Request Hint 2 without Hint 1 -> hint_unavailable with previous_tier_required
+        ws.send_json({"type": "hint_request", "tier": 2})
+        err_msg = ws.receive_json()
+        assert err_msg["type"] == "hint_unavailable"
+        assert err_msg["reason"] == "previous_tier_required"
+
+        # 2. Escalate from Hint 1 to Hint 4 in sequence -> four responses received
+        ws.send_json({"type": "hint_request", "tier": 1})
+        h1 = ws.receive_json()
+        assert h1["type"] == "hint"
+        assert h1["tier"] == 1
+        assert len(h1["text"]) > 0
+
+        ws.send_json({"type": "hint_request", "tier": 2})
+        h2 = ws.receive_json()
+        assert h2["type"] == "hint"
+        assert h2["tier"] == 2
+        assert len(h2["text"]) > 0
+
+        ws.send_json({"type": "hint_request"})  # auto-escalates to tier 3
+        h3 = ws.receive_json()
+        assert h3["type"] == "hint"
+        assert h3["tier"] == 3
+        assert len(h3["text"]) > 0
+
+        ws.send_json({"type": "hint_request", "tier": 4})
+        h4 = ws.receive_json()
+        assert h4["type"] == "hint"
+        assert h4["tier"] == 4
+        assert len(h4["text"]) > 0
+
+        # 3. Hint 4 response matches algebraic notation regex
+        notation_regex = r"[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]"
+        move_or_text = f"{h4.get('move', '')} {h4.get('text', '')}"
+        assert re.search(notation_regex, move_or_text) is not None
+
+        # 4. Requesting beyond max tier returns already_at_max
+        ws.send_json({"type": "hint_request"})
+        max_err = ws.receive_json()
+        assert max_err["type"] == "hint_unavailable"
+        assert max_err["reason"] == "already_at_max"
+
+        # 5. Player makes a move -> assert tier resets
+        ws.send_json({"type": "move", "san": "e4"})
+        p_ack = ws.receive_json()
+        assert p_ack["type"] == "move"
+
+        e_move = ws.receive_json()
+        assert e_move["type"] == "move"
+
+        # Request Hint 1 after move -> successfully received
+        ws.send_json({"type": "hint_request", "tier": 1})
+        h1_after_move = ws.receive_json()
+        assert h1_after_move["type"] == "hint"
+        assert h1_after_move["tier"] == 1
+
+    # Verify hint events recorded in database
+    from backend.core import database
+    from backend.sparring.models import HintEvent
+    from sqlmodel import Session, select
+
+    with Session(database.engine) as db_sess:
+        events = db_sess.exec(
+            select(HintEvent).where(HintEvent.session_id == uuid.UUID(session_id))
+        ).all()
+        assert len(events) == 5
+        tiers = [e.tier for e in events]
+        assert tiers == [1, 2, 3, 4, 1]

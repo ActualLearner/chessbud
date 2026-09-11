@@ -321,4 +321,97 @@ describe("Sparring Setup & Session", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/"Focus on queenside attack"/i)).toBeInTheDocument();
   });
+
+  it("requests progressive hints, displays in side panel, and resets on move", async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: {
+        id: "hint-session-uuid",
+        player_id: "player-uuid",
+        mode: "freeform",
+        relative_difficulty: 0,
+        pre_game_prompt: null,
+        mid_game_prompting_enabled: false,
+        player_color: "white",
+        pgn: null,
+        result: null,
+        created_at: new Date().toISOString(),
+        ended_at: null,
+      },
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
+      </Routes>,
+      ["/sparring/hint-session-uuid"]
+    );
+
+    expect(await screen.findByRole("heading", { name: /Sparring Session/i })).toBeInTheDocument();
+    const ws = MockWebSocket.instances[0];
+    if (!ws) throw new Error("WebSocket instance missing");
+
+    const hintBtn = screen.getByTestId("hint-button");
+    expect(hintBtn).toHaveTextContent("Request Hint (0/4)");
+
+    // 1. Request Tier 1 hint
+    await user.click(hintBtn);
+    expect(ws.sentMessages).toContain(JSON.stringify({ type: "hint_request" }));
+
+    act(() => {
+      ws.triggerMessage({
+        type: "hint",
+        tier: 1,
+        text: "Control central squares and develop minor pieces.",
+      });
+    });
+
+    expect(await screen.findByText("Control central squares and develop minor pieces.")).toBeInTheDocument();
+    expect(hintBtn).toHaveTextContent("Request Hint (1/4)");
+
+    // 2. Request Tier 2 hint
+    await user.click(hintBtn);
+    act(() => {
+      ws.triggerMessage({
+        type: "hint",
+        tier: 2,
+        text: "Direct attention toward the queenside tension.",
+      });
+    });
+
+    expect(await screen.findByText("Direct attention toward the queenside tension.")).toBeInTheDocument();
+    // Both Tier 1 and Tier 2 remain visible
+    expect(screen.getByText("Control central squares and develop minor pieces.")).toBeInTheDocument();
+    expect(hintBtn).toHaveTextContent("Request Hint (2/4)");
+
+    // 3. Receive move -> tier resets to 0/4
+    act(() => {
+      ws.triggerMessage({
+        type: "move",
+        san: "c4",
+        fen: "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq - 0 1",
+      });
+    });
+
+    expect(hintBtn).toHaveTextContent("Request Hint (0/4)");
+    // Previous hints remain visible in panel
+    expect(screen.getByText("Control central squares and develop minor pieces.")).toBeInTheDocument();
+
+    // 4. Escalate to tier 4 -> button disabled
+    act(() => {
+      ws.triggerMessage({
+        type: "hint",
+        tier: 4,
+        text: "Best move: Nf3. Coordinates forces and seizes central control.",
+        move: "Nf3",
+      });
+    });
+
+    expect(hintBtn).toHaveTextContent("Max Hints Reached (4/4)");
+    expect(hintBtn).toBeDisabled();
+    expect(screen.getByText(/Best move: Nf3/i)).toBeInTheDocument();
+  });
 });

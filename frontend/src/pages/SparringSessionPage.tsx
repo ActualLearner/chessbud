@@ -24,6 +24,16 @@ export function SparringSessionPage() {
   const [promptInput, setPromptInput] = useState<string>("");
   const [activePrompt, setActivePrompt] = useState<string | null>(null);
 
+  // Progressive hints state
+  interface HintItem {
+    tier: number;
+    text: string;
+    move?: string | undefined;
+    justification?: string | undefined;
+  }
+  const [currentTier, setCurrentTier] = useState<number>(0);
+  const [hintsHistory, setHintsHistory] = useState<HintItem[]>([]);
+
   // Fetch session metadata to know player color, mode, and mid-game prompting setting
   const { data: sessionData } = useQuery({
     queryKey: ["sparring-session", sessionId],
@@ -59,6 +69,9 @@ export function SparringSessionPage() {
           reason?: string;
           message?: string;
           text?: string;
+          tier?: number;
+          move?: string;
+          justification?: string;
         };
 
         if (data.type === "init" && data.fen) {
@@ -70,6 +83,22 @@ export function SparringSessionPage() {
           setFen(data.fen);
           setTurn(gameRef.current.turn() === "w" ? "white" : "black");
           setMoves((prev) => [...prev, data.san as string]);
+          setCurrentTier(0);
+        } else if (data.type === "hint" && typeof data.tier === "number" && data.text) {
+          setCurrentTier(data.tier);
+          const newHint: HintItem = {
+            tier: data.tier,
+            text: data.text,
+            ...(data.move ? { move: data.move } : {}),
+            ...(data.justification ? { justification: data.justification } : {}),
+          };
+          setHintsHistory((prev) => [...prev, newHint]);
+        } else if (data.type === "hint_unavailable") {
+          if (data.reason === "already_at_max") {
+            setError("All 4 hint tiers have already been delivered for this ply.");
+          } else if (data.reason === "previous_tier_required") {
+            setError("You must unlock the previous hint tier first.");
+          }
         } else if (data.type === "game_over") {
           setIsGameOver(true);
           setResult(data.result ?? null);
@@ -114,6 +143,7 @@ export function SparringSessionPage() {
       setFen(newFen);
       setTurn(gameRef.current.turn() === "w" ? "white" : "black");
       setMoves((prev) => [...prev, move.san]);
+      setCurrentTier(0);
 
       socketRef.current?.send(
         JSON.stringify({
@@ -125,6 +155,16 @@ export function SparringSessionPage() {
     } catch {
       return false;
     }
+  };
+
+  const handleRequestHint = () => {
+    if (isGameOver || currentTier >= 4) return;
+    setError(null);
+    socketRef.current?.send(
+      JSON.stringify({
+        type: "hint_request",
+      })
+    );
   };
 
   const handleResign = () => {
@@ -221,6 +261,17 @@ export function SparringSessionPage() {
           <div className="game-controls">
             <button
               type="button"
+              className="btn-hint"
+              data-testid="hint-button"
+              disabled={isGameOver || currentTier >= 4}
+              onClick={handleRequestHint}
+            >
+              {currentTier >= 4
+                ? "Max Hints Reached (4/4)"
+                : `Request Hint (${String(currentTier)}/4)`}
+            </button>
+            <button
+              type="button"
               className="btn-danger"
               disabled={isGameOver}
               onClick={handleResign}
@@ -228,6 +279,42 @@ export function SparringSessionPage() {
               Resign
             </button>
           </div>
+
+          <section className="hints-section" aria-label="Progressive Hints">
+            <h3>Coaching Hints ({currentTier}/4)</h3>
+            {hintsHistory.length === 0 ? (
+              <p className="no-hints">
+                No hints requested yet this game. Need guidance? Click Request Hint.
+              </p>
+            ) : (
+              <div className="hints-list" data-testid="hints-list">
+                {hintsHistory.map((hint, idx) => (
+                  <div
+                    key={idx}
+                    className={`hint-card hint-tier-${String(hint.tier)}`}
+                    data-testid={`hint-tier-${String(hint.tier)}`}
+                  >
+                    <div className="hint-header">
+                      <span className="hint-tier-badge">Tier {hint.tier}</span>
+                      {hint.tier === 1 && <span className="hint-type">Principle</span>}
+                      {hint.tier === 2 && <span className="hint-type">Nudge</span>}
+                      {hint.tier === 3 && <span className="hint-type">Situation</span>}
+                      {hint.tier === 4 && <span className="hint-type">Best Move</span>}
+                    </div>
+                    <p className="hint-text">{hint.text}</p>
+                    {hint.move && (
+                      <p className="hint-move">
+                        <strong>Move:</strong> <code>{hint.move}</code>
+                      </p>
+                    )}
+                    {hint.justification && (
+                      <p className="hint-justification">{hint.justification}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           {midGamePromptingEnabled && !isGameOver && (
             <section className="mid-game-prompt-section" aria-label="Mid-Game Prompting">

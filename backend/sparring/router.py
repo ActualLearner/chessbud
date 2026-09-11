@@ -16,6 +16,7 @@ from backend.players.models import Player
 from backend.sparring.models import (
     CreateSparringSessionRequest,
     CreateSparringSessionResponse,
+    HintEvent,
     OpeningDrillInfo,
     SparringMode,
     SparringSession,
@@ -338,6 +339,8 @@ async def websocket_sparring(
                 }
             )
 
+        current_ply_delivered_tier: int = 0
+
         try:
             while True:
                 data: dict[str, Any] = await websocket.receive_json()
@@ -366,6 +369,7 @@ async def websocket_sparring(
                         continue
 
                     board.push(move)
+                    current_ply_delivered_tier = 0
                     await websocket.send_json(
                         {
                             "type": "move",
@@ -398,6 +402,7 @@ async def websocket_sparring(
                     )
                     engine_move = board.parse_san(engine_san)
                     board.push(engine_move)
+                    current_ply_delivered_tier = 0
                     await websocket.send_json(
                         {
                             "type": "move",
@@ -466,6 +471,93 @@ async def websocket_sparring(
                             "text": prompt_text,
                         }
                     )
+
+                elif msg_type == "hint_request":
+                    req_tier = data.get("tier")
+                    target_tier: int = (
+                        int(req_tier) if req_tier is not None else current_ply_delivered_tier + 1
+                    )
+
+                    if current_ply_delivered_tier >= 4:
+                        await websocket.send_json(
+                            {
+                                "type": "hint_unavailable",
+                                "reason": "already_at_max",
+                            }
+                        )
+                        continue
+
+                    if target_tier != current_ply_delivered_tier + 1:
+                        await websocket.send_json(
+                            {
+                                "type": "hint_unavailable",
+                                "reason": "previous_tier_required",
+                            }
+                        )
+                        continue
+
+                    player_rating = 1500 + sparring_session.relative_difficulty
+
+                    # Evaluate position for Tier 3 and 4
+                    eval_info: dict[str, object] | None = None
+                    if target_tier in (3, 4):
+                        eval_info = await engine_service.evaluate_position(board.fen())
+
+                    if target_tier == 1:
+                        hint_result = await director_service.generate_hint_tier_1(
+                            fen=board.fen(),
+                            player_rating=player_rating,
+                        )
+                    elif target_tier == 2:
+                        candidate_moves = [board.san(m) for m in list(board.legal_moves)[:10]]
+                        hint_result = await director_service.generate_hint_tier_2(
+                            fen=board.fen(),
+                            player_rating=player_rating,
+                            candidate_moves=candidate_moves,
+                        )
+                    elif target_tier == 3:
+                        hint_result = await director_service.generate_hint_tier_3(
+                            fen=board.fen(),
+                            player_rating=player_rating,
+                            evaluation=eval_info,
+                        )
+                    else:  # target_tier == 4
+                        best_san: str | None = None
+                        if eval_info:
+                            raw_best = eval_info.get("best_move")
+                            if raw_best:
+                                best_san = str(raw_best)
+                        if not best_san:
+                            best_san = await engine_service.get_move(board.fen(), target_elo=2500)
+                        hint_result = await director_service.generate_hint_tier_4(
+                            fen=board.fen(),
+                            player_rating=player_rating,
+                            evaluation=eval_info,
+                            best_move=best_san,
+                        )
+
+                    current_ply_delivered_tier = target_tier
+
+                    # Record HintEvent
+                    hint_event = HintEvent(
+                        session_id=sparring_session.id,
+                        ply=len(board.move_stack),
+                        tier=target_tier,
+                    )
+                    db_session.add(hint_event)
+                    db_session.commit()
+
+                    hint_payload: dict[str, object] = {
+                        "type": "hint",
+                        "tier": target_tier,
+                        "text": hint_result.get("text", ""),
+                    }
+                    if "move" in hint_result:
+                        hint_payload["move"] = hint_result["move"]
+                    if "justification" in hint_result:
+                        hint_payload["justification"] = hint_result["justification"]
+
+                    await websocket.send_json(hint_payload)
 
                 else:
                     await websocket.send_json(

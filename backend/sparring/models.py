@@ -51,3 +51,13 @@ class CreateSparringSessionRequest(SparringSessionBase):
 class CreateSparringSessionResponse(SQLModel):
     session_id: uuid.UUID
     director_bias: dict[str, object] | None = None
+
+
+class HintEvent(SQLModel, table=True):
+    __tablename__ = "hint_events"  # type: ignore
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    session_id: uuid.UUID = Field(foreign_key="sparring_sessions.id", index=True)
+    ply: int = Field(default=0)
+    tier: int = Field(default=1)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

@@ -224,5 +224,175 @@ class DirectorService:
             merged["style"] = "solid"
         return merged
 
+    async def generate_hint_tier_1(
+        self,
+        fen: str,
+        player_rating: int = 1500,
+    ) -> dict[str, str]:
+        if not self.api_key:
+            return self._fallback_hint_tier_1(player_rating)
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            calib = (
+                "foundational reminder"
+                if player_rating < 1000
+                else (
+                    "principle-level question" if player_rating > 1400 else "positional principle"
+                )
+            )
+            prompt = (
+                "You are the ChessBud Director. Provide Hint Tier 1 for the Player.\n"
+                f"- FEN: {fen}\n"
+                f"- Player Rating: {player_rating}\n\n"
+                f"Provide a chess principle relevant to this position, calibrated as a {calib}. "
+                "Do not name specific moves or pieces. Keep it concise (1-2 sentences)."
+            )
+            response = await model.generate_content_async(prompt)
+            text = str(response.text).strip()
+            return {"text": text if text else self._fallback_hint_tier_1(player_rating)["text"]}
+        except Exception:
+            return self._fallback_hint_tier_1(player_rating)
+
+    def _fallback_hint_tier_1(self, player_rating: int) -> dict[str, str]:
+        if player_rating < 1000:
+            text = (
+                "Foundational principle: Ensure every piece is defended, control central squares, "
+                "and safeguard your king before attacking."
+            )
+        elif player_rating > 1400:
+            text = (
+                "Strategic principle: Which of your minor pieces has the least activity, "
+                "and can you challenge your opponent's key central outpost?"
+            )
+        else:
+            text = (
+                "Positional principle: Strive for piece coordination, contest open files, "
+                "and search for active outposts."
+            )
+        return {"text": text}
+
+    async def generate_hint_tier_2(
+        self,
+        fen: str,
+        player_rating: int = 1500,
+        candidate_moves: list[str] | None = None,
+    ) -> dict[str, str]:
+        if not self.api_key:
+            return self._fallback_hint_tier_2()
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            cand_str = ", ".join(candidate_moves[:8]) if candidate_moves else "Standard moves"
+            prompt = (
+                "You are the ChessBud Director. Provide Hint Tier 2 for the Player.\n"
+                f"- FEN: {fen}\n"
+                f"- Player Rating: {player_rating}\n"
+                f"- Move candidates: {cand_str}\n\n"
+                "Direct attention toward the right type of thinking without naming pieces. "
+                "Point toward board regions or concepts. Keep it concise (1-2 sentences)."
+            )
+            response = await model.generate_content_async(prompt)
+            text = str(response.text).strip()
+            return {"text": text if text else self._fallback_hint_tier_2()["text"]}
+        except Exception:
+            return self._fallback_hint_tier_2()
+
+    def _fallback_hint_tier_2(self) -> dict[str, str]:
+        return {
+            "text": (
+                "Direct your attention toward the sector where pieces converge. "
+                "Consider which pawn levers open lines and where weaknesses lie "
+                "without overcommitting."
+            )
+        }
+
+    async def generate_hint_tier_3(
+        self,
+        fen: str,
+        player_rating: int = 1500,
+        evaluation: dict[str, object] | None = None,
+    ) -> dict[str, str]:
+        if not self.api_key:
+            return self._fallback_hint_tier_3(evaluation)
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            eval_str = json.dumps(evaluation) if evaluation else "Balanced"
+            prompt = (
+                "You are the ChessBud Director. Provide Hint Tier 3 for the Player.\n"
+                f"- FEN: {fen}\n"
+                f"- Player Rating: {player_rating}\n"
+                f"- Engine Evaluation: {eval_str}\n\n"
+                "Describe the specific board situation (which piece is in danger, concrete threat) "
+                "without naming the exact move. Keep it concise (1-2 sentences)."
+            )
+            response = await model.generate_content_async(prompt)
+            text = str(response.text).strip()
+            return {"text": text if text else self._fallback_hint_tier_3(evaluation)["text"]}
+        except Exception:
+            return self._fallback_hint_tier_3(evaluation)
+
+    def _fallback_hint_tier_3(self, evaluation: dict[str, object] | None) -> dict[str, str]:
+        cp = evaluation.get("centipawns") if evaluation else None
+        eval_note = f" (evaluation {cp} cp)" if cp is not None else ""
+        return {
+            "text": (
+                f"Board situation analysis{eval_note}: There is acute tactical tension. "
+                "Examine vulnerable pieces in the center and kingside—an opponent threat must be "
+                "addressed or an infiltration square seized."
+            )
+        }
+
+    async def generate_hint_tier_4(
+        self,
+        fen: str,
+        player_rating: int = 1500,
+        evaluation: dict[str, object] | None = None,
+        best_move: str = "e4",
+    ) -> dict[str, str]:
+        if not self.api_key:
+            return self._fallback_hint_tier_4(best_move)
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            eval_str = json.dumps(evaluation) if evaluation else "Balanced"
+            prompt = (
+                "You are the ChessBud Director. Provide Hint Tier 4 for the Player.\n"
+                f"- FEN: {fen}\n"
+                f"- Player Rating: {player_rating}\n"
+                f"- Best Move: {best_move}\n"
+                f"- Engine Evaluation: {eval_str}\n\n"
+                "Return JSON with: 'move' (exact algebraic move e.g. Nf3), "
+                "'justification' (strategic/tactical reasoning), and 'text' "
+                "(formatted as 'Best move: <move>. <justification>')."
+            )
+            response = await model.generate_content_async(prompt)
+            text = str(response.text).strip()
+            if "{" in text and "}" in text:
+                start = text.index("{")
+                end = text.rindex("}") + 1
+                parsed = json.loads(text[start:end])
+                if isinstance(parsed, dict):
+                    res_map = cast(dict[str, object], parsed)
+                    mv = str(res_map.get("move", best_move))
+                    just = str(res_map.get("justification", "Strongest tactical continuation."))
+                    combined = str(res_map.get("text", f"Best move: {mv}. {just}"))
+                    return {"move": mv, "justification": just, "text": combined}
+            return self._fallback_hint_tier_4(best_move)
+        except Exception:
+            return self._fallback_hint_tier_4(best_move)
+
+    def _fallback_hint_tier_4(self, best_move: str) -> dict[str, str]:
+        just = (
+            f"Playing {best_move} is the strongest move. It optimizes piece coordination, "
+            "neutralizes opponent counterplay, and seizes control of vital central squares."
+        )
+        return {
+            "move": best_move,
+            "justification": just,
+            "text": f"Best move: {best_move}. {just}",
+        }
+
 
 director_service = DirectorService()
