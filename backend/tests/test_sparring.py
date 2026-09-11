@@ -678,3 +678,142 @@ def test_opponent_informed_sparring_session(client: TestClient) -> None:
         e_weak_1 = ws_weak.receive_json()
         assert e_weak_1["type"] == "move"
         assert e_weak_1["san"] == "c5"
+
+
+def test_websocket_connect_without_valid_token_is_rejected(client: TestClient) -> None:
+    from starlette.websockets import WebSocketDisconnect
+    import pytest
+
+    # 1. Register a player and create a session
+    client.post(
+        "/api/auth/register",
+        json={"email": "ws_auth_test@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "ws_auth_test@example.com", "password": "securepassword"},
+    )
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={"mode": "freeform", "relative_difficulty": 0, "player_color": "white"},
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    # Connecting with an invalid token must be rejected
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        with client.websocket_connect(f"/ws/sparring/{session_id}?token=invalid.jwt.token"):
+            pass
+    assert exc_info.value.code in [1008, 4003, 4001]
+
+
+def test_sparring_forced_mate_in_one_scenario(client: TestClient) -> None:
+    # 1. Register player
+    client.post(
+        "/api/auth/register",
+        json={"email": "mate_player@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "mate_player@example.com", "password": "securepassword"},
+    )
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Setup game in Scholar's Mate position: 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6
+    scholars_setup_pgn = "1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6"
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "opening_drill",
+            "player_color": "white",
+            "opening": {
+                "eco": "C20",
+                "name": "Scholar's Mate Drill",
+                "pgn": scholars_setup_pgn,
+            },
+        },
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    # 3. Connect via WebSocket and deliver checkmate Qxf7#
+    with client.websocket_connect(f"/ws/sparring/{session_id}?token={token}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+        assert init_msg["turn"] == "white"
+
+        # Deliver mate in 1
+        ws.send_json({"type": "move", "san": "Qxf7#"})
+        move_ack = ws.receive_json()
+        assert move_ack["type"] == "move"
+        assert move_ack["san"] == "Qxf7#"
+
+        over_msg = ws.receive_json()
+        assert over_msg["type"] == "game_over"
+        assert over_msg["result"] == "1-0"
+        assert over_msg["reason"] == "Checkmate"
+
+    # 4. Verify session record updated in database via API
+    get_res = client.get(f"/api/sparring/sessions/{session_id}", headers=headers)
+    assert get_res.status_code == 200
+    session_data = get_res.json()
+    assert session_data["result"] == "1-0"
+    assert session_data["ended_at"] is not None
+
+
+def test_hint_request_starts_at_tier_one_and_resets_after_player_move(
+    client: TestClient,
+) -> None:
+    # 1. Register player
+    client.post(
+        "/api/auth/register",
+        json={"email": "hint_reset_player@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "hint_reset_player@example.com", "password": "securepassword"},
+    )
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={"mode": "freeform", "relative_difficulty": 0, "player_color": "white"},
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}?token={token}") as ws:
+        ws.receive_json()  # init
+
+        # Hint request before making any move -> returns tier 1
+        ws.send_json({"type": "hint_request"})
+        hint_1 = ws.receive_json()
+        assert hint_1["type"] == "hint"
+        assert hint_1["tier"] == 1
+
+        # Request tier 2 hint on same ply
+        ws.send_json({"type": "hint_request"})
+        hint_2 = ws.receive_json()
+        assert hint_2["type"] == "hint"
+        assert hint_2["tier"] == 2
+
+        # Make player move
+        ws.send_json({"type": "move", "san": "e4"})
+        ws.receive_json()  # player move echo
+        ws.receive_json()  # engine move
+
+        # After move, requesting hint resets to tier 1
+        ws.send_json({"type": "hint_request"})
+        hint_reset = ws.receive_json()
+        assert hint_reset["type"] == "hint"
+        assert hint_reset["tier"] == 1
+
+

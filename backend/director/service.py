@@ -3,7 +3,6 @@ import json
 from typing import Any, cast
 
 from google import genai
-from google.genai import types as genai_types
 from backend.core.config import settings
 
 _GEMINI_MODEL = "gemini-2.5-flash"

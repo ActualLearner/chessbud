@@ -6,8 +6,6 @@ from unittest.mock import AsyncMock, patch
 import httpx
 from backend.core import database
 from backend.data_sources.models import Game, PlayerColor
-from backend.insights.engine import calculate_confidence
-from backend.insights.schemas import ConfidenceScore
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -35,16 +33,405 @@ BLUNDER_PGN = """[Event "Live Chess"]
 
 1. e4 e5 2. Qh5 Nf6 3. Qxf7# { dropped queen and blundered mate } 1-0"""
 
+QUEENS_GAMBIT_WIN_PGN = """[Event "FIDE Candidates 2024"]
+[Site "Toronto CAN"]
+[Date "2024.04.05"]
+[White "TestPlayer"]
+[Black "Opponent"]
+[Result "1-0"]
+[ECO "D35"]
+[Opening "Queen's Gambit Declined"]
+[Termination "Normal"]
 
-def test_confidence_score_boundaries() -> None:
-    assert calculate_confidence(0) == ConfidenceScore.Low
-    assert calculate_confidence(5) == ConfidenceScore.Low
-    assert calculate_confidence(19) == ConfidenceScore.Low
-    assert calculate_confidence(20) == ConfidenceScore.Moderate
-    assert calculate_confidence(50) == ConfidenceScore.Moderate
-    assert calculate_confidence(60) == ConfidenceScore.Moderate
-    assert calculate_confidence(61) == ConfidenceScore.High
-    assert calculate_confidence(100) == ConfidenceScore.High
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 Nbd7 8. Nf3 Re8 9. O-O c6 10. Qc2 Nf8 11. h3 Ne4 12. Bf4 f5 13. Ne5 Ng6 14. f3 Nxc3 15. bxc3 Nxe5 16. Bxe5 g6 17. e4 dxe4 18. Bc4+ Kf8 19. fxe4 1-0"""
+
+QUEENS_GAMBIT_LOSS_PGN = """[Event "FIDE Candidates 2024"]
+[Site "Toronto CAN"]
+[Date "2024.04.06"]
+[White "TestPlayer"]
+[Black "Opponent"]
+[Result "0-1"]
+[ECO "D35"]
+[Opening "Queen's Gambit Declined"]
+[Termination "Normal"]
+
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 c6 8. Qc2 Nbd7 9. Nge2 Re8 10. O-O Nf8 11. f3 Ng6 12. Rae1 Be6 13. Kh1 Rc8 14. Qd2 c5 15. dxc5 Bxc5 16. Nd4 h6 17. Nxe6 Rxe6 18. Bxf6 Rxf6 19. Bxg6 Rxg6 20. Nxd5 0-1"""
+
+
+def test_player_with_empty_games_receives_empty_insights_and_low_confidence(
+    client: TestClient,
+) -> None:
+    # Register player with no games
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "empty_player@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=[],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        assert data["total_games"] == 0
+        assert data["confidence_score"] == "Low"
+        assert data["strengths"] == []
+        assert data["weaknesses"] == []
+        assert data["suggestions"] == []
+
+
+def test_player_with_5_games_receives_low_confidence_score(client: TestClient) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "player_5_games@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        for i in range(5):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"g_5_{i}",
+                    pgn=CARO_KANN_LOSS_PGN,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Practice suggestions"],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        assert data["total_games"] == 5
+        assert data["confidence_score"] == "Low"
+
+
+def test_player_with_25_games_receives_moderate_confidence_score(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "player_25_games@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        for i in range(25):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"g_25_{i}",
+                    pgn=CARO_KANN_LOSS_PGN,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Practice suggestions"],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        assert data["total_games"] == 25
+        assert data["confidence_score"] == "Moderate"
+
+
+def test_player_with_65_games_receives_high_confidence_score(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "player_65_games@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        for i in range(65):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"g_65_{i}",
+                    pgn=CARO_KANN_LOSS_PGN,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Practice suggestions"],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        assert data["total_games"] == 65
+        assert data["confidence_score"] == "High"
+
+
+def test_player_who_repeatedly_loses_with_caro_kann_has_it_in_weaknesses(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "caro_kann_player@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        for i in range(4):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"caro_loss_{i}",
+                    pgn=CARO_KANN_LOSS_PGN,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Improve Caro-Kann pawn structures"],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        weaknesses: list[dict[str, Any]] = data["weaknesses"]
+        caro_weakness = next(
+            (
+                w
+                for w in weaknesses
+                if "Caro-Kann" in w["title"]
+                or "caro_kann" in w["focus_area"].lower()
+                or "caro-kann" in w["focus_area"].lower()
+            ),
+            None,
+        )
+        assert caro_weakness is not None
+        assert "0% win rate" in caro_weakness["metric"]
+
+
+def test_player_with_high_win_rate_in_queens_gambit_has_it_in_strengths(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "qgd_player@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        # 3 wins with Queen's Gambit Declined as White
+        for i in range(3):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    external_id=f"qgd_win_{i}",
+                    pgn=QUEENS_GAMBIT_WIN_PGN,
+                    result="1-0",
+                    opening_eco="D35",
+                    opening_name="Queen's Gambit Declined",
+                    player_color=PlayerColor.white,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        # 1 loss with Queen's Gambit Declined as White -> 75% win rate (> 70%)
+        session.add(
+            Game(
+                player_id=player_id,
+                external_id="qgd_loss_1",
+                pgn=QUEENS_GAMBIT_LOSS_PGN,
+                result="0-1",
+                opening_eco="D35",
+                opening_name="Queen's Gambit Declined",
+                player_color=PlayerColor.white,
+                played_at=datetime.now(UTC),
+            )
+        )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Keep executing Queen's Gambit ideas"],
+    ):
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        strengths: list[dict[str, Any]] = data["strengths"]
+        qgd_strength = next(
+            (
+                s
+                for s in strengths
+                if "Queen's Gambit" in s["title"] or "Queen's Gambit" in s["focus_area"]
+            ),
+            None,
+        )
+        assert qgd_strength is not None
+        assert "75% win rate" in qgd_strength["metric"]
+
+
+def test_insights_endpoint_filters_by_selected_data_source_ids(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "filter_player@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    source_a = uuid.uuid4()
+    source_b = uuid.uuid4()
+
+    with Session(database.engine) as session:
+        # 3 games under source_a
+        for i in range(3):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    data_source_id=source_a,
+                    external_id=f"src_a_{i}",
+                    pgn=QUEENS_GAMBIT_WIN_PGN,
+                    result="1-0",
+                    opening_eco="D35",
+                    opening_name="Queen's Gambit Declined",
+                    player_color=PlayerColor.white,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        # 2 games under source_b
+        for i in range(2):
+            session.add(
+                Game(
+                    player_id=player_id,
+                    data_source_id=source_b,
+                    external_id=f"src_b_{i}",
+                    pgn=CARO_KANN_LOSS_PGN,
+                    result="1-0",
+                    opening_eco="B12",
+                    opening_name="Caro-Kann Defense",
+                    player_color=PlayerColor.black,
+                    played_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=["Focused suggestion"],
+    ):
+        # Request filtering only source_a
+        resp_a: httpx.Response = client.get(
+            f"/api/profile/insights?sources={source_a}", headers=headers
+        )
+        assert resp_a.status_code == 200
+        data_a: dict[str, Any] = resp_a.json()
+        assert data_a["total_games"] == 3
+        assert any("Queen's Gambit" in s["title"] for s in data_a["strengths"])
+        assert not any("Caro-Kann" in w["title"] for w in data_a["weaknesses"])
+
+        # Request filtering only source_b
+        resp_b: httpx.Response = client.get(
+            f"/api/profile/insights?sources={source_b}", headers=headers
+        )
+        assert resp_b.status_code == 200
+        data_b: dict[str, Any] = resp_b.json()
+        assert data_b["total_games"] == 2
+        assert any("Caro-Kann" in w["title"] for w in data_b["weaknesses"])
+        assert not any("Queen's Gambit" in s["title"] for s in data_b["strengths"])
+
+
+def test_ai_suggestions_endpoint_returns_gemini_suggestions(
+    client: TestClient,
+) -> None:
+    reg_resp: httpx.Response = client.post(
+        "/api/auth/register",
+        json={"email": "ai_sug_player@example.com", "password": "pass"},
+    )
+    assert reg_resp.status_code == 200
+    token: str = reg_resp.json()["access_token"]
+    player_id = uuid.UUID(reg_resp.json()["player"]["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with Session(database.engine) as session:
+        session.add(
+            Game(
+                player_id=player_id,
+                external_id="single_game_1",
+                pgn=QUEENS_GAMBIT_WIN_PGN,
+                result="1-0",
+                opening_eco="D35",
+                opening_name="Queen's Gambit Declined",
+                player_color=PlayerColor.white,
+                played_at=datetime.now(UTC),
+            )
+        )
+        session.commit()
+
+    mock_gemini_suggestions = [
+        "Master the minority attack in Queen's Gambit Declined structures.",
+        "Practice converting small positional advantages in rook endgames.",
+    ]
+    with patch(
+        "backend.director.service.DirectorService.generate_practice_suggestions",
+        new_callable=AsyncMock,
+        return_value=mock_gemini_suggestions,
+    ) as mock_service:
+        resp: httpx.Response = client.get("/api/profile/insights", headers=headers)
+        assert resp.status_code == 200
+        data: dict[str, Any] = resp.json()
+        assert data["suggestions"] == mock_gemini_suggestions
+        mock_service.assert_awaited_once()
 
 
 def test_insights_generation_and_patterns(client: TestClient) -> None:

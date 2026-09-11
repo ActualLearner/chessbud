@@ -195,4 +195,63 @@ describe("InsightsView", () => {
       );
     });
   });
+
+  it("does not render low confidence notice when confidence is High", async () => {
+    const mockData: InsightsResponse = {
+      confidence_score: "High",
+      total_games: 85,
+      strengths: [],
+      weaknesses: [],
+      suggestions: [],
+    };
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: mockData,
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderInsights([]);
+
+    expect(await screen.findByText("Confidence: High")).toBeInTheDocument();
+    expect(screen.queryByTestId("low-confidence-notice")).not.toBeInTheDocument();
+    expect(screen.queryByText(/fewer than 20 games analyzed/i)).not.toBeInTheDocument();
+  });
+
+  it("renders no weakness sparring CTAs when weaknesses list is empty", async () => {
+    const mockData: InsightsResponse = {
+      confidence_score: "High",
+      total_games: 50,
+      strengths: [],
+      weaknesses: [],
+      suggestions: [],
+    };
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: mockData,
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderInsights([]);
+
+    expect(
+      await screen.findByText("No clear weaknesses identified yet.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Spar Against This Weakness/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("displays loading state while fetching insights", () => {
+    // Return pending promise
+    vi.spyOn(api, "GET").mockReturnValue(new Promise(() => {}));
+
+    renderInsights([]);
+
+    expect(
+      screen.getByText(/Analyzing games and generating insights.../i)
+    ).toBeInTheDocument();
+  });
 });
+

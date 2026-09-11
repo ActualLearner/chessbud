@@ -1,5 +1,5 @@
 from backend.players.models import PlayerPublic
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 
 class Token(BaseModel):
@@ -13,10 +13,11 @@ class AuthResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(min_length=1)
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
+

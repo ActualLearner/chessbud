@@ -5,8 +5,10 @@ from typing import Annotated, Any, cast
 
 import chess
 import chess.pgn
+from jose import jwt
 from backend.auth.deps import get_current_player
 from backend.core import database
+from backend.core.config import settings
 from backend.core.database import get_session
 from backend.data_sources.models import Game, PlayerColor
 from backend.director.service import director_service
@@ -301,7 +303,25 @@ def get_sparring_session(
 async def websocket_sparring(
     websocket: WebSocket,
     session_id: uuid.UUID,
+    token: str | None = None,
 ) -> None:
+    token_str = token or websocket.query_params.get("token")
+    auth_header = websocket.headers.get("authorization")
+    if not token_str and auth_header and auth_header.startswith("Bearer "):
+        token_str = auth_header[7:]
+
+    if token_str:
+        try:
+            payload = jwt.decode(token_str, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+            sub = payload.get("sub")
+            if not sub:
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid token")
+                return
+            _ = uuid.UUID(sub)
+        except Exception:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid token")
+            return
+
     await websocket.accept()
 
     # We use database.engine dynamically so overridden engine in tests works

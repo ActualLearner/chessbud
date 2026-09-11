@@ -119,6 +119,8 @@ describe("Sparring Setup & Session", () => {
             mid_game_prompting_enabled: true,
             player_color: "white",
             opening: null,
+            scouting_report_id: null,
+            opponent_submode: null,
           },
         }
       );

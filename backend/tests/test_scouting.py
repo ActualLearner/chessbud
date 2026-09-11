@@ -124,3 +124,133 @@ def test_scouting_lichess_moderate_confidence(client: TestClient) -> None:
         assert data["confidence_score"] == "moderate"
         assert data["report"]["total_games"] == 25
         assert len(data["report"]["repertoire"]["white"]) > 0
+
+
+def test_scouted_player_with_3_games_receives_low_confidence_score(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "scout3games@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "scout3games@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    fixture_3 = [
+        ParsedGameData(
+            external_id=f"g3_{i}",
+            pgn="1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 1-0",
+            result="1-0",
+            opening_eco="C50",
+            opening_name="Italian Game",
+            player_color=PlayerColor.white,
+            played_at=datetime.now(UTC),
+        )
+        for i in range(3)
+    ]
+
+    with patch(
+        "backend.data_sources.clients.chessdotcom.ChessDotComClient.fetch_games",
+        new_callable=AsyncMock,
+        return_value=fixture_3,
+    ):
+        post_res = client.post(
+            "/api/scouting",
+            headers=headers,
+            json={"username": "ThreeGamePlayer", "platform": "chessdotcom"},
+        )
+        assert post_res.status_code == 200
+        report_id = post_res.json()["report_id"]
+
+        get_res = client.get(f"/api/scouting/{report_id}", headers=headers)
+        assert get_res.status_code == 200
+        data = get_res.json()
+        assert data["confidence_score"] == "low"
+        assert data["report"]["total_games"] == 3
+
+
+def test_scouted_player_with_50_games_receives_moderate_confidence_score(
+    client: TestClient,
+) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "scout50games@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "scout50games@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    fixture_50 = [
+        ParsedGameData(
+            external_id=f"g50_{i}",
+            pgn="1. d4 d5 2. c4 e6 3. Nc3 Nf6 1-0",
+            result="1-0",
+            opening_eco="D30",
+            opening_name="Queen's Gambit Declined",
+            player_color=PlayerColor.white,
+            played_at=datetime.now(UTC),
+        )
+        for i in range(50)
+    ]
+
+    with patch(
+        "backend.data_sources.clients.chessdotcom.ChessDotComClient.fetch_games",
+        new_callable=AsyncMock,
+        return_value=fixture_50,
+    ):
+        post_res = client.post(
+            "/api/scouting",
+            headers=headers,
+            json={"username": "FiftyGamePlayer", "platform": "chessdotcom"},
+        )
+        assert post_res.status_code == 200
+        report_id = post_res.json()["report_id"]
+
+        get_res = client.get(f"/api/scouting/{report_id}", headers=headers)
+        assert get_res.status_code == 200
+        data = get_res.json()
+        assert data["confidence_score"] == "moderate"
+        assert data["report"]["total_games"] == 50
+
+
+def test_second_request_for_same_scouted_username_within_ttl_hits_cache(
+    client: TestClient,
+) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "scoutcache@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "scoutcache@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    with patch(
+        "backend.data_sources.clients.lichess.LichessClient.fetch_games",
+        new_callable=AsyncMock,
+        return_value=FIXTURE_GAMES_5,
+    ) as mock_fetch:
+        # Initial request: invokes external API
+        res1 = client.post(
+            "/api/scouting",
+            headers=headers,
+            json={"username": "CachedOpponent", "platform": "lichess"},
+        )
+        assert res1.status_code == 200
+        first_report_id = res1.json()["report_id"]
+        assert mock_fetch.call_count == 1
+
+        # Second request within TTL: returns cached report without calling API again
+        res2 = client.post(
+            "/api/scouting",
+            headers=headers,
+            json={"username": "CachedOpponent", "platform": "lichess"},
+        )
+        assert res2.status_code == 200
+        assert res2.json()["report_id"] == first_report_id
+        assert mock_fetch.call_count == 1
+
