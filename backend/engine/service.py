@@ -1,7 +1,7 @@
 import contextlib
 import os
 import shutil
-from typing import Any
+from typing import Any, cast
 
 import chess
 import chess.engine
@@ -50,6 +50,18 @@ class EngineService:
         if board.is_game_over():
             raise ValueError("Game is already over")
 
+        # Extract file preference from bias if any
+        pref_files: list[str] = []
+        if bias:
+            raw_pref = bias.get("preferred_files")
+            if isinstance(raw_pref, list):
+                pref_items = cast(list[object], raw_pref)
+                pref_files = [str(f) for f in pref_items]
+            elif "queenside" in str(bias).lower():
+                pref_files = ["a", "b", "c"]
+            elif "kingside" in str(bias).lower():
+                pref_files = ["f", "g", "h"]
+
         # 1. Try Maia (lc0 + weights) if available
         maia_model = self._resolve_maia_model(target_elo)
         if self.lc0_path and maia_model:
@@ -74,20 +86,55 @@ class EngineService:
                             "UCI_Elo": stockfish_elo,
                         }
                     )
-                res = await engine.play(board, chess.engine.Limit(time=0.1, depth=8))
-                await engine.quit()
-                if res.move is not None:
-                    return board.san(res.move)
+                if pref_files:
+                    multipv_count = min(6, len(list(board.legal_moves)))
+                    infos = await engine.analyse(
+                        board, chess.engine.Limit(time=0.1, depth=8), multipv=multipv_count
+                    )
+                    await engine.quit()
+                    if infos:
+                        for item in infos:
+                            pv = item.get("pv")
+                            if pv:
+                                cand = pv[0]
+                                cand_file = chess.FILE_NAMES[chess.square_file(cand.to_square)]
+                                if cand_file in pref_files:
+                                    return board.san(cand)
+                        for item in infos:
+                            pv = item.get("pv")
+                            if pv:
+                                cand = pv[0]
+                                from_file = chess.FILE_NAMES[chess.square_file(cand.from_square)]
+                                if from_file in pref_files:
+                                    return board.san(cand)
+                        top_pv = infos[0].get("pv")
+                        if top_pv:
+                            return board.san(top_pv[0])
+                else:
+                    res = await engine.play(board, chess.engine.Limit(time=0.1, depth=8))
+                    await engine.quit()
+                    if res.move is not None:
+                        return board.san(res.move)
             except Exception:
                 pass
 
         # 3. Fallback: Python-chess heuristic / legal move picker
-        return self._fallback_move(board)
+        return self._fallback_move(board, pref_files)
 
-    def _fallback_move(self, board: chess.Board) -> str:
+    def _fallback_move(self, board: chess.Board, pref_files: list[str] | None = None) -> str:
         legal_moves = list(board.legal_moves)
         if not legal_moves:
             raise ValueError("No legal moves available")
+
+        if pref_files:
+            file_moves = [
+                m
+                for m in legal_moves
+                if chess.FILE_NAMES[chess.square_file(m.to_square)] in pref_files
+                or chess.FILE_NAMES[chess.square_file(m.from_square)] in pref_files
+            ]
+            if file_moves:
+                legal_moves = file_moves
 
         # Prefer captures and checks in fallback
         captures = [m for m in legal_moves if board.is_capture(m)]

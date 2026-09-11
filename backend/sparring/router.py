@@ -14,6 +14,8 @@ from backend.players.models import Player
 from backend.sparring.models import (
     CreateSparringSessionRequest,
     CreateSparringSessionResponse,
+    OpeningDrillInfo,
+    SparringMode,
     SparringSession,
 )
 from backend.sparring.service import save_completed_game
@@ -22,6 +24,47 @@ from sqlmodel import Session, select
 
 router = APIRouter(prefix="/api/sparring", tags=["sparring"])
 ws_router = APIRouter(tags=["sparring_ws"])
+
+
+@router.get("/openings", response_model=list[OpeningDrillInfo])
+def list_openings() -> list[OpeningDrillInfo]:
+    return [
+        OpeningDrillInfo(
+            eco="B90",
+            name="Sicilian Defense: Najdorf Variation",
+            pgn="1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5",
+        ),
+        OpeningDrillInfo(
+            eco="B12",
+            name="Caro-Kann Defense: Advance Variation",
+            pgn="1. e4 c6 2. d4 d5 3. e5 Bf5",
+        ),
+        OpeningDrillInfo(
+            eco="C50",
+            name="Italian Game: Giuoco Piano",
+            pgn="1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5",
+        ),
+        OpeningDrillInfo(
+            eco="C65",
+            name="Ruy Lopez: Berlin Defense",
+            pgn="1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6",
+        ),
+        OpeningDrillInfo(
+            eco="D30",
+            name="Queen's Gambit Declined",
+            pgn="1. d4 d5 2. c4 e6",
+        ),
+        OpeningDrillInfo(
+            eco="E60",
+            name="King's Indian Defense",
+            pgn="1. d4 Nf6 2. c4 g6",
+        ),
+        OpeningDrillInfo(
+            eco="C00",
+            name="French Defense",
+            pgn="1. e4 e6",
+        ),
+    ]
 
 
 @router.post(
@@ -34,13 +77,33 @@ async def create_sparring_session(
     current_player: Annotated[Player, Depends(get_current_player)],
     session: Annotated[Session, Depends(get_session)],
 ) -> CreateSparringSessionResponse:
+    mid_game = request.mid_game_prompting_enabled
+    if (
+        request.mode == SparringMode.opening_drill
+        and "mid_game_prompting_enabled" not in request.model_fields_set
+    ):
+        mid_game = False
+
+    opening_eco = request.opening.eco if request.opening else None
+    opening_name = request.opening.name if request.opening else None
+    opening_pgn = request.opening.pgn if request.opening else None
+    initial_pgn: str | None = None
+    if opening_pgn:
+        pgn_game = chess.pgn.read_game(io.StringIO(opening_pgn))
+        if pgn_game:
+            initial_pgn = str(pgn_game)
+
     sparring_session = SparringSession(
         player_id=current_player.id,
         mode=request.mode,
         relative_difficulty=request.relative_difficulty,
         pre_game_prompt=request.pre_game_prompt,
-        mid_game_prompting_enabled=request.mid_game_prompting_enabled,
+        mid_game_prompting_enabled=mid_game,
         player_color=request.player_color,
+        opening_eco=opening_eco,
+        opening_name=opening_name,
+        opening_pgn=opening_pgn,
+        pgn=initial_pgn,
     )
     session.add(sparring_session)
     session.commit()
@@ -252,6 +315,30 @@ async def websocket_sparring(
                         }
                     )
                     break
+
+                elif msg_type == "prompt":
+                    if not sparring_session.mid_game_prompting_enabled:
+                        await websocket.send_json(
+                            {
+                                "type": "error",
+                                "message": "mid_game_prompting_disabled",
+                            }
+                        )
+                        continue
+                    prompt_text = str(data.get("text", ""))
+                    move_hist = [board.san(m) for m in board.move_stack]
+                    bias = await director_service.produce_midgame_bias(
+                        fen=board.fen(),
+                        move_history=move_hist,
+                        prompt=prompt_text,
+                        current_bias=bias,
+                    )
+                    await websocket.send_json(
+                        {
+                            "type": "prompt_acknowledged",
+                            "text": prompt_text,
+                        }
+                    )
 
                 else:
                     await websocket.send_json(

@@ -29,12 +29,21 @@ class SparringSession(SparringSessionBase, table=True):
     player_id: uuid.UUID = Field(foreign_key="players.id", index=True)
     pgn: str | None = Field(default=None)
     result: str | None = Field(default=None)
+    opening_eco: str | None = Field(default=None)
+    opening_name: str | None = Field(default=None)
+    opening_pgn: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     ended_at: datetime | None = Field(default=None)
 
 
+class OpeningDrillInfo(SQLModel):
+    eco: str
+    name: str
+    pgn: str
+
+
 class CreateSparringSessionRequest(SparringSessionBase):
-    pass
+    opening: OpeningDrillInfo | None = None
 
 
 class CreateSparringSessionResponse(SQLModel):

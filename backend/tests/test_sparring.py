@@ -121,3 +121,135 @@ def test_sparring_checkmate_detection(client: TestClient) -> None:
         over_msg = ws.receive_json()
         assert over_msg["type"] == "game_over"
         assert over_msg["result"] == "1-0"
+
+
+def test_mid_game_prompting_disabled(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "noprompt@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "noprompt@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "freeform",
+            "relative_difficulty": 0,
+            "mid_game_prompting_enabled": False,
+        },
+    )
+    session_id = create_res.json()["session_id"]
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+
+        ws.send_json({"type": "prompt", "text": "Steer into queenside play"})
+        err_msg = ws.receive_json()
+        assert err_msg["type"] == "error"
+        assert err_msg["message"] == "mid_game_prompting_disabled"
+
+
+def test_mid_game_prompting_queenside_skew(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "skewplayer@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "skewplayer@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "freeform",
+            "relative_difficulty": 0,
+            "mid_game_prompting_enabled": True,
+            "player_color": "white",
+        },
+    )
+    session_id = create_res.json()["session_id"]
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        ws.receive_json()  # init
+
+        # Send Mid-Game Prompt requesting queenside play
+        ws.send_json({"type": "prompt", "text": "Focus play on the queenside (a, b, c files)"})
+        ack = ws.receive_json()
+        assert ack["type"] == "prompt_acknowledged"
+
+        # Play moves and record next engine moves
+        player_moves = ["d4", "c4", "Nc3", "Nf3", "e3"]
+        engine_sans: list[str] = []
+
+        for p_move in player_moves:
+            ws.send_json({"type": "move", "san": p_move})
+            echo = ws.receive_json()
+            assert echo["type"] == "move"
+            engine_resp = ws.receive_json()
+            assert engine_resp["type"] == "move"
+            engine_sans.append(engine_resp["san"])
+
+        queenside_skew_count = sum(
+            1 for s in engine_sans if any(col in s for col in ["a", "b", "c"])
+        )
+        assert queenside_skew_count >= 3
+
+
+def test_opening_drill_session(client: TestClient) -> None:
+    import io
+
+    import chess
+    import chess.pgn
+
+    client.post(
+        "/api/auth/register",
+        json={"email": "drillplayer@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "drillplayer@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    najdorf_pgn = "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5"
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "opening_drill",
+            "relative_difficulty": 0,
+            "player_color": "black",
+            "opening": {
+                "eco": "B90",
+                "name": "Sicilian Defense: Najdorf Variation",
+                "pgn": najdorf_pgn,
+            },
+        },
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    get_res = client.get(f"/api/sparring/sessions/{session_id}", headers=headers)
+    assert get_res.json()["mid_game_prompting_enabled"] is False
+    assert get_res.json()["opening_eco"] == "B90"
+
+    expected_board = chess.Board()
+    g = chess.pgn.read_game(io.StringIO(najdorf_pgn))
+    assert g is not None
+    for m in g.mainline_moves():
+        expected_board.push(m)
+    expected_fen = expected_board.fen()
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+        assert init_msg["fen"] == expected_fen

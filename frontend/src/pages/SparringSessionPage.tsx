@@ -20,7 +20,11 @@ export function SparringSessionPage() {
   const [reason, setReason] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch session metadata to know player color and mode
+  // Mid-game prompting state
+  const [promptInput, setPromptInput] = useState<string>("");
+  const [activePrompt, setActivePrompt] = useState<string | null>(null);
+
+  // Fetch session metadata to know player color, mode, and mid-game prompting setting
   const { data: sessionData } = useQuery({
     queryKey: ["sparring-session", sessionId],
     queryFn: async () => {
@@ -34,6 +38,7 @@ export function SparringSessionPage() {
   });
 
   const playerColor = sessionData?.player_color ?? "white";
+  const midGamePromptingEnabled = sessionData?.mid_game_prompting_enabled ?? false;
 
   useEffect(() => {
     if (!sessionId) return;
@@ -53,6 +58,7 @@ export function SparringSessionPage() {
           result?: string;
           reason?: string;
           message?: string;
+          text?: string;
         };
 
         if (data.type === "init" && data.fen) {
@@ -68,6 +74,8 @@ export function SparringSessionPage() {
           setIsGameOver(true);
           setResult(data.result ?? null);
           setReason(data.reason ?? null);
+        } else if (data.type === "prompt_acknowledged" && data.text) {
+          setActivePrompt(data.text);
         } else if (data.type === "error") {
           setError(data.message ?? "An error occurred during sparring.");
         }
@@ -128,14 +136,35 @@ export function SparringSessionPage() {
     );
   };
 
+  const handleSendPrompt = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    if (!promptInput.trim() || isGameOver) return;
+
+    const trimmed = promptInput.trim();
+    socketRef.current?.send(
+      JSON.stringify({
+        type: "prompt",
+        text: trimmed,
+      })
+    );
+    setActivePrompt(trimmed);
+    setPromptInput("");
+  };
+
   return (
     <div className="sparring-session-page">
       <header className="session-header">
         <h1>Sparring Session</h1>
         <div className="session-meta">
-          <span>Mode: <strong>{sessionData?.mode ?? "Freeform"}</strong></span>
-          <span>Playing as: <strong>{playerColor}</strong></span>
-          <span>Turn: <strong>{turn}</strong></span>
+          <span>
+            Mode: <strong>{sessionData?.mode ?? "Freeform"}</strong>
+          </span>
+          <span>
+            Playing as: <strong>{playerColor}</strong>
+          </span>
+          <span>
+            Turn: <strong>{turn}</strong>
+          </span>
         </div>
       </header>
 
@@ -148,7 +177,9 @@ export function SparringSessionPage() {
       {isGameOver && (
         <div role="status" className="game-over-banner" data-testid="game-over-banner">
           <h2>Game Over: {reason}</h2>
-          <p>Result: <strong>{result}</strong></p>
+          <p>
+            Result: <strong>{result}</strong>
+          </p>
           <div className="game-over-actions">
             <button
               type="button"
@@ -192,6 +223,37 @@ export function SparringSessionPage() {
               Resign
             </button>
           </div>
+
+          {midGamePromptingEnabled && !isGameOver && (
+            <section className="mid-game-prompt-section" aria-label="Mid-Game Prompting">
+              <h3>Mid-Game Prompting</h3>
+              <p className="prompt-hint">Redirect the Director's move bias in real time.</p>
+              {activePrompt && (
+                <div className="active-prompt-badge">
+                  Active Steering: <em>"{activePrompt}"</em>
+                </div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  handleSendPrompt(e);
+                }}
+                className="mid-game-prompt-form"
+              >
+                <input
+                  type="text"
+                  value={promptInput}
+                  onChange={(e) => {
+                    setPromptInput(e.target.value);
+                  }}
+                  placeholder="e.g. Steer toward queenside attack..."
+                  aria-label="Mid-game prompt input"
+                />
+                <button type="submit" disabled={!promptInput.trim()}>
+                  Send Prompt
+                </button>
+              </form>
+            </section>
+          )}
 
           <div className="move-history">
             <h3>Move History</h3>

@@ -105,5 +105,64 @@ class DirectorService:
             "piece_square_bias": {},
         }
 
+    async def produce_midgame_bias(
+        self,
+        fen: str,
+        move_history: list[str],
+        prompt: str,
+        current_bias: dict[str, object],
+    ) -> dict[str, object]:
+        if not self.api_key:
+            return self._fallback_midgame_bias(prompt, current_bias)
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            prompt_text = (
+                "You are the ChessBud Director. The Player sent a Mid-Game Prompt to redirect the "
+                "engine's move evaluation bias during an ongoing sparring session:\n"
+                f"- Current FEN: {fen}\n"
+                f"- Moves played: {' '.join(move_history[-10:]) if move_history else 'None'}\n"
+                f"- Mid-Game Prompt: {prompt}\n"
+                f"- Existing bias: {json.dumps(current_bias)}\n\n"
+                "Produce updated engine bias parameters incorporating the new instruction "
+                "gradually as natural positional opportunities arise. Return JSON: style, focus, "
+                "preferred_files (e.g. ['a', 'b', 'c'] if queenside, ['f', 'g', 'h'] if kingside, "
+                "or empty), tactical_focus (boolean)."
+            )
+            response = await model.generate_content_async(prompt_text)
+            text = str(response.text).strip()
+            if "{" in text and "}" in text:
+                start = text.index("{")
+                end = text.rindex("}") + 1
+                parsed = json.loads(text[start:end])
+                if isinstance(parsed, dict):
+                    merged = dict(current_bias)
+                    merged.update(cast(dict[str, object], parsed))
+                    merged["mid_game_prompt"] = prompt
+                    return merged
+            return self._fallback_midgame_bias(prompt, current_bias)
+        except Exception:
+            return self._fallback_midgame_bias(prompt, current_bias)
+
+    def _fallback_midgame_bias(
+        self,
+        prompt: str,
+        current_bias: dict[str, object],
+    ) -> dict[str, object]:
+        merged = dict(current_bias)
+        merged["mid_game_prompt"] = prompt
+        lower = prompt.lower()
+        if "queenside" in lower:
+            merged["preferred_files"] = ["a", "b", "c"]
+        elif "kingside" in lower:
+            merged["preferred_files"] = ["f", "g", "h"]
+        elif "center" in lower or "central" in lower:
+            merged["preferred_files"] = ["d", "e"]
+        if "attack" in lower or "tactical" in lower:
+            merged["style"] = "aggressive"
+        elif "solid" in lower or "defend" in lower:
+            merged["style"] = "solid"
+        return merged
+
 
 director_service = DirectorService()

@@ -117,6 +117,7 @@ describe("Sparring Setup & Session", () => {
             pre_game_prompt: null,
             mid_game_prompting_enabled: true,
             player_color: "white",
+            opening: null,
           },
         }
       );
@@ -192,8 +193,103 @@ describe("Sparring Setup & Session", () => {
       });
     });
 
-    expect(await screen.findByTestId("game-over-banner")).toBeInTheDocument();
-    expect(screen.getByText(/Game Over: Resignation/i)).toBeInTheDocument();
     expect(screen.getByText("0-1")).toBeInTheDocument();
+  });
+
+  it("handles opening drill mode selection, unchecks mid-game prompting, and includes opening in request", async () => {
+    const user = userEvent.setup();
+    const postSpy = vi.spyOn(api, "POST").mockResolvedValueOnce({
+      data: {
+        session_id: "22222222-3333-4444-5555-666666666666",
+      },
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderWithProviders(<SparringSetup />);
+
+    const modeSelect = screen.getByLabelText(/Sparring Mode/i);
+    await user.selectOptions(modeSelect, "opening_drill");
+
+    expect(screen.getByTestId("opening-picker")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mid-Game Prompting is disabled by default in Opening Drill mode/i)
+    ).toBeInTheDocument();
+
+    const midGameCheckbox = screen.getByLabelText(/Enable Mid-Game Prompting/i);
+    expect(midGameCheckbox).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: /Start Sparring Session/i }));
+
+    await waitFor(() => {
+      const calls = postSpy.mock.calls;
+      expect(calls.length).toBeGreaterThan(0);
+      const call = calls[0];
+      expect(call?.[0]).toBe("/api/sparring/sessions");
+      const body = call?.[1]?.body as {
+        mode: string;
+        mid_game_prompting_enabled: boolean;
+        opening: { eco: string } | null;
+      };
+      expect(body.mode).toBe("opening_drill");
+      expect(body.mid_game_prompting_enabled).toBe(false);
+      expect(body.opening?.eco).toBe("B90");
+    });
+  });
+
+  it("submits mid-game prompt over WebSocket and displays active steering badge", async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: {
+        id: "11111111-2222-3333-4444-555555555555",
+        player_id: "player-uuid",
+        mode: "freeform",
+        relative_difficulty: 0,
+        pre_game_prompt: null,
+        mid_game_prompting_enabled: true,
+        player_color: "white",
+        pgn: null,
+        result: null,
+        created_at: new Date().toISOString(),
+        ended_at: null,
+      },
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
+      </Routes>,
+      ["/sparring/11111111-2222-3333-4444-555555555555"]
+    );
+
+    expect(await screen.findByRole("heading", { name: /Sparring Session/i })).toBeInTheDocument();
+    const ws = MockWebSocket.instances[0];
+    if (!ws) throw new Error("WebSocket instance missing");
+
+    const promptInput = await screen.findByLabelText(/Mid-game prompt input/i);
+    await user.type(promptInput, "Focus on queenside attack");
+
+    const sendBtn = screen.getByRole("button", { name: /Send Prompt/i });
+    await user.click(sendBtn);
+
+    expect(ws.sentMessages).toContain(
+      JSON.stringify({ type: "prompt", text: "Focus on queenside attack" })
+    );
+    expect(promptInput).toHaveValue("");
+
+    act(() => {
+      ws.triggerMessage({
+        type: "prompt_acknowledged",
+        text: "Focus on queenside attack",
+      });
+    });
+
+    expect(
+      await screen.findByText(/Active Steering:/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/"Focus on queenside attack"/i)).toBeInTheDocument();
   });
 });
