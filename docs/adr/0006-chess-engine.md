@@ -1,0 +1,3 @@
+# Chess engine: self-hosted Stockfish + Maia
+
+We self-host Stockfish and Maia (Leela Chess Zero with Maia weights) as server-side subprocesses rather than using external engine APIs. External APIs (Lichess, Chess.com) are data APIs only — they do not expose an engine-play API suitable for embedding. Maia is essential to the product's core differentiator: human-like play at specific Elo tiers (1100–1900) rather than the robotic blunder-drop behaviour of depth-reduced Stockfish. Both Stockfish and Maia weights are open-source and free to use commercially (subject to licence verification before launch).
