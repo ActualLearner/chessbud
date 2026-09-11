@@ -51,18 +51,33 @@ describe("Auth and Navigation", () => {
       response: new Response(),
     });
 
-    vi.spyOn(api, "GET").mockResolvedValue({
-      data: {
-        player: {
-          id: "123e4567-e89b-12d3-a456-426614174000",
-          email: "player@example.com",
-          created_at: new Date().toISOString(),
-          onboarding_dismissed: true,
+    vi.spyOn(api, "GET").mockImplementation((path: unknown) => {
+      if (path === "/api/profile/insights") {
+        return Promise.resolve({
+          data: {
+            confidence_score: "Low",
+            total_games: 0,
+            strengths: [],
+            weaknesses: [],
+            suggestions: [],
+          },
+          error: undefined,
+          response: new Response(),
+        } as never);
+      }
+      return Promise.resolve({
+        data: {
+          player: {
+            id: "123e4567-e89b-12d3-a456-426614174000",
+            email: "player@example.com",
+            created_at: new Date().toISOString(),
+            onboarding_dismissed: true,
+          },
+          data_sources: [],
         },
-        data_sources: [],
-      },
-      error: undefined,
-      response: new Response(),
+        error: undefined,
+        response: new Response(),
+      } as never);
     });
 
     renderWithRouter(["/login"]);
@@ -88,18 +103,33 @@ describe("Auth and Navigation", () => {
       onboarding_dismissed: false,
     });
 
-    vi.spyOn(api, "GET").mockResolvedValue({
-      data: {
-        player: {
-          id: "123e4567-e89b-12d3-a456-426614174000",
-          email: "newplayer@example.com",
-          created_at: new Date().toISOString(),
-          onboarding_dismissed: false,
+    vi.spyOn(api, "GET").mockImplementation((path: unknown) => {
+      if (path === "/api/profile/insights") {
+        return Promise.resolve({
+          data: {
+            confidence_score: "Low",
+            total_games: 0,
+            strengths: [],
+            weaknesses: [],
+            suggestions: [],
+          },
+          error: undefined,
+          response: new Response(),
+        } as never);
+      }
+      return Promise.resolve({
+        data: {
+          player: {
+            id: "123e4567-e89b-12d3-a456-426614174000",
+            email: "newplayer@example.com",
+            created_at: new Date().toISOString(),
+            onboarding_dismissed: false,
+          },
+          data_sources: [],
         },
-        data_sources: [],
-      },
-      error: undefined,
-      response: new Response(),
+        error: undefined,
+        response: new Response(),
+      } as never);
     });
 
     const postSpy = vi.spyOn(api, "POST").mockResolvedValue({
@@ -129,18 +159,33 @@ describe("Auth and Navigation", () => {
       onboarding_dismissed: true,
     });
 
-    vi.spyOn(api, "GET").mockResolvedValue({
-      data: {
-        player: {
-          id: "123e4567-e89b-12d3-a456-426614174000",
-          email: "test@example.com",
-          created_at: new Date().toISOString(),
-          onboarding_dismissed: true,
+    vi.spyOn(api, "GET").mockImplementation((path: unknown) => {
+      if (path === "/api/profile/insights") {
+        return Promise.resolve({
+          data: {
+            confidence_score: "Low",
+            total_games: 0,
+            strengths: [],
+            weaknesses: [],
+            suggestions: [],
+          },
+          error: undefined,
+          response: new Response(),
+        } as never);
+      }
+      return Promise.resolve({
+        data: {
+          player: {
+            id: "123e4567-e89b-12d3-a456-426614174000",
+            email: "test@example.com",
+            created_at: new Date().toISOString(),
+            onboarding_dismissed: true,
+          },
+          data_sources: [],
         },
-        data_sources: [],
-      },
-      error: undefined,
-      response: new Response(),
+        error: undefined,
+        response: new Response(),
+      } as never);
     });
 
     const postSpy = vi.spyOn(api, "POST").mockResolvedValue({

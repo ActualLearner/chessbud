@@ -1,6 +1,7 @@
 from backend.auth.router import router as auth_router
 from backend.core.config import settings
 from backend.data_sources.router import router as profile_router
+from backend.insights.router import router as insights_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -22,6 +23,7 @@ app.add_middleware(SessionMiddleware, secret_key=settings.jwt_secret)
 
 app.include_router(auth_router)
 app.include_router(profile_router)
+app.include_router(insights_router)
 
 
 @app.get("/health")

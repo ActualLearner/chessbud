@@ -1,0 +1,166 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { InsightsView } from "./components/InsightsView";
+import { api } from "./api/client";
+import type { components } from "./api/schema";
+
+type DataSourcePublic = components["schemas"]["DataSourcePublic"];
+type InsightsResponse = components["schemas"]["InsightsResponse"];
+
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+function renderInsights(sources: DataSourcePublic[] = []) {
+  const qc = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <InsightsView sources={sources} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe("InsightsView", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockNavigate.mockReset();
+  });
+
+  it("displays prominent low confidence notice when fewer than 20 games analyzed", async () => {
+    const mockData: InsightsResponse = {
+      confidence_score: "Low",
+      total_games: 5,
+      strengths: [],
+      weaknesses: [],
+      suggestions: ["Play more games to unlock tailored Director guidance."],
+    };
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: mockData,
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderInsights([]);
+
+    expect(
+      await screen.findByText(/fewer than 20 games analyzed/i)
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("confidence-badge")).toHaveTextContent("Confidence: Low");
+    expect(screen.getByText("Play more games to unlock tailored Director guidance.")).toBeInTheDocument();
+  });
+
+  it("renders strengths/weaknesses matrix and triggers sparring CTAs", async () => {
+    const user = userEvent.setup();
+    const mockData: InsightsResponse = {
+      confidence_score: "High",
+      total_games: 75,
+      strengths: [
+        {
+          id: "s-1",
+          category: "Opening",
+          title: "Sicilian Defense Excellence",
+          description: "High win rate as Black in Sicilian positions.",
+          metric: "70.0% win rate across 20 games",
+          focus_area: "Sicilian Defense",
+        },
+      ],
+      weaknesses: [
+        {
+          id: "w-1",
+          category: "Opening",
+          title: "Caro-Kann Defense Struggle",
+          description: "Low win rate when facing Caro-Kann setups.",
+          metric: "25.0% win rate across 12 games",
+          focus_area: "Caro-Kann Defense",
+        },
+      ],
+      suggestions: [
+        "Review Caro-Kann mainline pawn structures.",
+        "Maintain current preparation in Sicilian variations.",
+      ],
+    };
+
+    vi.spyOn(api, "GET").mockResolvedValueOnce({
+      data: mockData,
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderInsights([
+      { id: "ds-1", player_id: "p-1", type: "chessdotcom", username: "player1" },
+      { id: "ds-2", player_id: "p-1", type: "lichess", username: "player2" },
+    ]);
+
+    expect(await screen.findByText("Sicilian Defense Excellence")).toBeInTheDocument();
+    expect(screen.getByText("Caro-Kann Defense Struggle")).toBeInTheDocument();
+    expect(screen.getByText("Confidence: High")).toBeInTheDocument();
+
+    const testStrengthBtn = screen.getByRole("button", { name: /Test This Strength/i });
+    const sparWeaknessBtn = screen.getByRole("button", { name: /Spar Against This Weakness/i });
+
+    await user.click(testStrengthBtn);
+    expect(mockNavigate).toHaveBeenCalledWith("/sparring?mode=Strength+Testing&focus=Sicilian%20Defense");
+
+    await user.click(sparWeaknessBtn);
+    expect(mockNavigate).toHaveBeenCalledWith("/sparring?mode=Weakness+Targeting&focus=Caro-Kann%20Defense");
+  });
+
+  it("filters by data source when toggled", async () => {
+    const user = userEvent.setup();
+    const mockData: InsightsResponse = {
+      confidence_score: "Moderate",
+      total_games: 35,
+      strengths: [],
+      weaknesses: [],
+      suggestions: [],
+    };
+
+    const getSpy = vi.spyOn(api, "GET").mockResolvedValue({
+      data: mockData,
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderInsights([
+      { id: "ds-1", player_id: "p-1", type: "chessdotcom", username: "player1" },
+      { id: "ds-2", player_id: "p-1", type: "lichess", username: "player2" },
+    ]);
+
+    await screen.findByText("Insights & Analysis");
+    const summary = screen.getByText("Filter Data Sources");
+    await user.click(summary);
+
+    const checkbox = screen.getByLabelText(/Chess.com/i);
+    await user.click(checkbox);
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        "/api/profile/insights",
+        expect.objectContaining({
+          params: {
+            query: {
+              sources: "ds-2",
+            },
+          },
+        })
+      );
+    });
+  });
+});

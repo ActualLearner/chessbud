@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ConnectAccountModal } from "../components/ConnectAccountModal";
+import { InsightsView } from "../components/InsightsView";
 
 export function Dashboard() {
   const [type, setType] = useState<"chessdotcom" | "lichess">("chessdotcom");
@@ -150,6 +151,8 @@ export function Dashboard() {
           )}
         </div>
       </section>
+
+      <InsightsView sources={sources} />
     </div>
   );
 }
