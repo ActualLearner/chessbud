@@ -4,6 +4,7 @@ import { Register } from "./pages/Register";
 import { Dashboard } from "./pages/Dashboard";
 import { SparringSetup } from "./pages/SparringSetup";
 import { SparringSessionPage } from "./pages/SparringSessionPage";
+import { Scouting } from "./pages/Scouting";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/sparring" element={<SparringSetup />} />
         <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
+        <Route path="/scouting" element={<Scouting />} />
       </Route>
     </Routes>
   );

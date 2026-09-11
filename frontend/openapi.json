@@ -401,6 +401,100 @@
         }
       }
     },
+    "/api/scouting": {
+      "post": {
+        "tags": [
+          "scouting"
+        ],
+        "summary": "Create Scouting Report",
+        "operationId": "create_scouting_report_api_scouting_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScoutingReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateScoutingReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/scouting/{report_id}": {
+      "get": {
+        "tags": [
+          "scouting"
+        ],
+        "summary": "Get Scouting Report",
+        "operationId": "get_scouting_report_api_scouting__report_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoutingReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sparring/openings": {
       "get": {
         "tags": [
@@ -604,6 +698,37 @@
           "data_source"
         ],
         "title": "ConnectSourceResponse"
+      },
+      "CreateScoutingReportRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/ScoutingPlatform"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "platform"
+        ],
+        "title": "CreateScoutingReportRequest"
+      },
+      "CreateScoutingReportResponse": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Report Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id"
+        ],
+        "title": "CreateScoutingReportResponse"
       },
       "CreateSparringSessionRequest": {
         "properties": {
@@ -945,6 +1070,39 @@
           "password"
         ],
         "title": "RegisterRequest"
+      },
+      "ScoutingPlatform": {
+        "type": "string",
+        "enum": [
+          "chessdotcom",
+          "lichess"
+        ],
+        "title": "ScoutingPlatform"
+      },
+      "ScoutingReportResponse": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Report Id"
+          },
+          "confidence_score": {
+            "type": "string",
+            "title": "Confidence Score"
+          },
+          "report": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Report"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id",
+          "confidence_score",
+          "report"
+        ],
+        "title": "ScoutingReportResponse"
       },
       "SparringMode": {
         "type": "string",

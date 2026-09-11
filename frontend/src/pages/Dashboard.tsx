@@ -76,6 +76,9 @@ export function Dashboard() {
           <Link to="/sparring" className="btn-primary btn-sparring">
             Start Sparring
           </Link>
+          <Link to="/scouting" className="btn-secondary btn-scouting">
+            Scout Opponents
+          </Link>
           <a href="/api/profile/export" className="btn-export" download="chessbud_games.pgn">
             Export All Games (PGN)
           </a>
