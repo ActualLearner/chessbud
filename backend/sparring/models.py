@@ -1,0 +1,41 @@
+import enum
+import uuid
+from datetime import UTC, datetime
+
+from backend.data_sources.models import PlayerColor
+from sqlmodel import Field, SQLModel
+
+
+class SparringMode(enum.StrEnum):
+    freeform = "freeform"
+    opening_drill = "opening_drill"
+    weakness_targeting = "weakness_targeting"
+    strength_testing = "strength_testing"
+    opponent_informed = "opponent_informed"
+
+
+class SparringSessionBase(SQLModel):
+    mode: SparringMode = Field(default=SparringMode.freeform)
+    relative_difficulty: int = Field(default=0)
+    pre_game_prompt: str | None = Field(default=None)
+    mid_game_prompting_enabled: bool = Field(default=True)
+    player_color: PlayerColor = Field(default=PlayerColor.white)
+
+
+class SparringSession(SparringSessionBase, table=True):
+    __tablename__ = "sparring_sessions"  # type: ignore
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    player_id: uuid.UUID = Field(foreign_key="players.id", index=True)
+    pgn: str | None = Field(default=None)
+    result: str | None = Field(default=None)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    ended_at: datetime | None = Field(default=None)
+
+
+class CreateSparringSessionRequest(SparringSessionBase):
+    pass
+
+
+class CreateSparringSessionResponse(SQLModel):
+    session_id: uuid.UUID

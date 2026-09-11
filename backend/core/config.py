@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     github_client_secret: str = ""
     gemini_api_key: str = ""
     cors_origins: list[str] = ["http://localhost:5173"]
+    stockfish_path: str = ""
+    maia_weights_path: str = ""
 
 
 settings = Settings()

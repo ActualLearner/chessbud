@@ -2,6 +2,8 @@ import { Routes, Route } from "react-router-dom";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
 import { Dashboard } from "./pages/Dashboard";
+import { SparringSetup } from "./pages/SparringSetup";
+import { SparringSessionPage } from "./pages/SparringSessionPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 function App() {
@@ -11,6 +13,8 @@ function App() {
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/sparring" element={<SparringSetup />} />
+        <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
       </Route>
     </Routes>
   );

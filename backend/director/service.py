@@ -56,3 +56,54 @@ class DirectorService:
         elif len(suggestions) == 1:
             suggestions.append("Practice conversion of tactical advantages in quiet positions.")
         return suggestions
+
+    async def produce_initial_bias(
+        self,
+        mode: str,
+        pre_game_prompt: str | None,
+        player_rating: int = 1500,
+    ) -> dict[str, object]:
+        if not self.api_key:
+            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+
+        try:
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            prompt = (
+                "You are the ChessBud Director. Configure initial chess engine bias parameters "
+                "for a Sparring Session based on:\n"
+                f"- Sparring Mode: {mode}\n"
+                f"- Pre-Game Prompt: {pre_game_prompt or 'None'}\n"
+                f"- Player Rating: {player_rating}\n\n"
+                "Return a JSON object with: style (aggressive, solid, positional, tactical), "
+                "focus (brief text), opening_restrictions (list of strings or empty), "
+                "piece_square_bias (dict or empty)."
+            )
+            response = await model.generate_content_async(prompt)
+            text = str(response.text).strip()
+            if "{" in text and "}" in text:
+                start = text.index("{")
+                end = text.rindex("}") + 1
+                parsed = json.loads(text[start:end])
+                if isinstance(parsed, dict):
+                    return cast(dict[str, object], parsed)
+            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+        except Exception:
+            return self._fallback_bias(mode, pre_game_prompt, player_rating)
+
+    def _fallback_bias(
+        self,
+        mode: str,
+        pre_game_prompt: str | None,
+        player_rating: int,
+    ) -> dict[str, object]:
+        return {
+            "mode": mode,
+            "style": "solid" if "solid" in (pre_game_prompt or "").lower() else "balanced",
+            "focus": pre_game_prompt or "Standard sparring session",
+            "target_elo": player_rating,
+            "opening_restrictions": [],
+            "piece_square_bias": {},
+        }
+
+
+director_service = DirectorService()

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ConnectAccountModal } from "../components/ConnectAccountModal";
@@ -71,9 +72,14 @@ export function Dashboard() {
       <header className="dashboard-header">
         <h1>ChessBud Dashboard</h1>
         <p>Connected Player: {profile?.player.email}</p>
-        <a href="/api/profile/export" className="btn-export" download="chessbud_games.pgn">
-          Export All Games (PGN)
-        </a>
+        <div className="header-actions">
+          <Link to="/sparring" className="btn-primary btn-sparring">
+            Start Sparring
+          </Link>
+          <a href="/api/profile/export" className="btn-export" download="chessbud_games.pgn">
+            Export All Games (PGN)
+          </a>
+        </div>
       </header>
 
       <section className="data-sources-section">

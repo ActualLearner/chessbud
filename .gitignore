@@ -22,3 +22,6 @@ frontend/src/api/schema.d.ts
 *.swp
 *.swo
 .DS_Store
+
+# Binaries
+bin/
