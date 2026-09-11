@@ -22,7 +22,14 @@ def client_fixture() -> Generator[TestClient, None, None]:
             yield session
 
     app.dependency_overrides[get_session] = get_session_override
+    import backend.core.database
+
+    original_engine = backend.core.database.engine
+    backend.core.database.engine = engine
+
     with TestClient(app) as client:
         yield client
+
+    backend.core.database.engine = original_engine
     app.dependency_overrides.clear()
     SQLModel.metadata.drop_all(engine)

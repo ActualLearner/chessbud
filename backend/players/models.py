@@ -14,11 +14,13 @@ class Player(PlayerBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     password_hash: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    onboarding_dismissed: bool = Field(default=False)
 
 
 class PlayerPublic(PlayerBase):
     id: uuid.UUID
     created_at: datetime
+    onboarding_dismissed: bool = False
 
 
 class OAuthAccount(SQLModel, table=True):

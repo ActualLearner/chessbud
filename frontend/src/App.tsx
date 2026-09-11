@@ -1,11 +1,8 @@
 import { Routes, Route } from "react-router-dom";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { Dashboard } from "./pages/Dashboard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-
-function Dashboard() {
-  return <div>ChessBud Dashboard — Sparring and Insights</div>;
-}
 
 function App() {
   return (

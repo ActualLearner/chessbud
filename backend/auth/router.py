@@ -48,7 +48,12 @@ def register(
     access_token = create_access_token(subject=player.id)
     return AuthResponse(
         access_token=access_token,
-        player=PlayerPublic(id=player.id, email=player.email, created_at=player.created_at),
+        player=PlayerPublic(
+            id=player.id,
+            email=player.email,
+            created_at=player.created_at,
+            onboarding_dismissed=player.onboarding_dismissed,
+        ),
     )
 
 
@@ -67,7 +72,12 @@ def login(req: LoginRequest, session: Annotated[Session, Depends(get_session)]) 
     access_token = create_access_token(subject=player.id)
     return AuthResponse(
         access_token=access_token,
-        player=PlayerPublic(id=player.id, email=player.email, created_at=player.created_at),
+        player=PlayerPublic(
+            id=player.id,
+            email=player.email,
+            created_at=player.created_at,
+            onboarding_dismissed=player.onboarding_dismissed,
+        ),
     )
 
 
@@ -147,5 +157,10 @@ async def oauth_callback(
     access_token = create_access_token(subject=player.id)
     return AuthResponse(
         access_token=access_token,
-        player=PlayerPublic(id=player.id, email=player.email, created_at=player.created_at),
+        player=PlayerPublic(
+            id=player.id,
+            email=player.email,
+            created_at=player.created_at,
+            onboarding_dismissed=player.onboarding_dismissed,
+        ),
     )
