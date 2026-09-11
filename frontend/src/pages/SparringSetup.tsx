@@ -77,6 +77,8 @@ export function SparringSetup() {
   const initialMode = mapQueryMode(searchParams.get("mode"));
   const initialFocus = searchParams.get("focus");
   const initialPrompt = initialFocus ? `Focus area: ${initialFocus}` : "";
+  const initialScoutingReportId = searchParams.get("scouting_report_id");
+  const initialOpponentSubmode = searchParams.get("opponent_submode") ?? "against_weaknesses";
 
   const [mode, setMode] = useState<SparringMode>(initialMode);
   const [difficultyIndex, setDifficultyIndex] = useState<number>(1); // default 0 (Match)
@@ -143,6 +145,12 @@ export function SparringSetup() {
           mid_game_prompting_enabled: midGamePromptingEnabled,
           player_color: playerColor,
           opening: mode === "opening_drill" ? selectedOpening : null,
+          scouting_report_id:
+            mode === "opponent_informed" && initialScoutingReportId
+              ? initialScoutingReportId
+              : null,
+          opponent_submode:
+            mode === "opponent_informed" ? initialOpponentSubmode : null,
         },
       });
 

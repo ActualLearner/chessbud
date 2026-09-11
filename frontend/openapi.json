@@ -772,6 +772,40 @@
             "$ref": "#/components/schemas/PlayerColor",
             "default": "white"
           },
+          "scouting_report_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouting Report Id"
+          },
+          "opponent_submode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Submode"
+          },
+          "scouted_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouted Username"
+          },
           "opening": {
             "anyOf": [
               {
@@ -1156,6 +1190,40 @@
           "player_color": {
             "$ref": "#/components/schemas/PlayerColor",
             "default": "white"
+          },
+          "scouting_report_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouting Report Id"
+          },
+          "opponent_submode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Submode"
+          },
+          "scouted_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scouted Username"
           },
           "id": {
             "type": "string",

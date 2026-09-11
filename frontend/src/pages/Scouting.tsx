@@ -53,6 +53,7 @@ export function Scouting() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ScoutingReportDetail | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
 
   async function handleScout(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -75,6 +76,9 @@ export function Scouting() {
         return;
       }
 
+      const fetchedReportId = String(createRes.data.report_id);
+      setReportId(fetchedReportId);
+
       const reportRes = await api.GET("/api/scouting/{report_id}", {
         params: {
           path: { report_id: createRes.data.report_id },
@@ -96,8 +100,6 @@ export function Scouting() {
     }
   }
 
-  const topWeakness = report?.weaknesses[0];
-  const topWhiteOpening = report?.repertoire.white[0];
 
   return (
     <div className="scouting-page" style={{ maxWidth: 960, margin: "0 auto", padding: 24 }}>
@@ -281,8 +283,9 @@ export function Scouting() {
               type="button"
               className="btn-primary"
               onClick={() => {
-                const focus = topWeakness ? topWeakness.focus_area : "Exploiting Opponent Weaknesses";
-                void navigate(`/sparring?mode=weakness_targeting&focus=${encodeURIComponent(focus)}`);
+                void navigate(
+                  `/sparring?mode=opponent_informed&scouting_report_id=${encodeURIComponent(reportId ?? "")}&opponent_submode=against_weaknesses`,
+                );
               }}
               style={{
                 flex: 1,
@@ -303,8 +306,9 @@ export function Scouting() {
               type="button"
               className="btn-primary"
               onClick={() => {
-                const focus = topWhiteOpening ? topWhiteOpening.name : "Opponent Preferred Lines";
-                void navigate(`/sparring?mode=strength_testing&focus=${encodeURIComponent(focus)}`);
+                void navigate(
+                  `/sparring?mode=opponent_informed&scouting_report_id=${encodeURIComponent(reportId ?? "")}&opponent_submode=against_strengths`,
+                );
               }}
               style={{
                 flex: 1,

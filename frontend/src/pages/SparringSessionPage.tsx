@@ -211,6 +211,25 @@ export function SparringSessionPage() {
             Turn: <strong>{turn}</strong>
           </span>
         </div>
+        {sessionData?.mode === "opponent_informed" && sessionData.scouted_username && (
+          <div
+            role="status"
+            data-testid="opponent-informed-banner"
+            style={{
+              marginTop: 8,
+              padding: "6px 14px",
+              background: "#fef3c7",
+              borderRadius: 6,
+              border: "1px solid #f59e0b",
+              color: "#92400e",
+              fontWeight: 600,
+              fontSize: "0.9em",
+            }}
+          >
+            🎯 Opponent-Informed — Playing as{" "}
+            <strong>{sessionData.scouted_username}</strong>
+          </div>
+        )}
       </header>
 
       {error && (

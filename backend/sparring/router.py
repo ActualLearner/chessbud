@@ -13,6 +13,7 @@ from backend.director.service import director_service
 from backend.engine.service import engine_service
 from backend.insights.engine import compute_insights
 from backend.players.models import Player
+from backend.scouting.models import ScoutingReport
 from backend.sparring.models import (
     CreateSparringSessionRequest,
     CreateSparringSessionResponse,
@@ -199,24 +200,70 @@ async def create_sparring_session(
                     }
                 ]
 
-    bias = await director_service.produce_initial_bias(
-        mode=str(request.mode),
-        pre_game_prompt=request.pre_game_prompt,
-        player_rating=1500 + request.relative_difficulty,
-        weakness_profile=weakness_profile,
-        strength_profile=strength_profile,
+    scouted_username: str | None = None
+    scouted_elo: int = 1500
+
+    if request.mode == SparringMode.opponent_informed:
+        if not request.scouting_report_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="scouting_report_id is required for opponent_informed mode",
+            )
+        scout_report = session.get(ScoutingReport, request.scouting_report_id)
+        if not scout_report:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Scouting report not found",
+            )
+        scouted_username = scout_report.scouted_username
+        parsed_report = cast(dict[str, Any], json.loads(scout_report.report_data))
+        scouted_elo = int(parsed_report.get("scouted_elo", parsed_report.get("elo", 1500)))
+        scouted_repertoire = cast(dict[str, Any], parsed_report.get("repertoire", {}))
+        weaknesses_list = cast(list[dict[str, Any]], parsed_report.get("weaknesses", []))
+        opponent_submode = request.opponent_submode or "against_weaknesses"
+
+        bias = await director_service.produce_initial_bias(
+            mode=str(request.mode),
+            pre_game_prompt=request.pre_game_prompt,
+            player_rating=scouted_elo,
+            weakness_profile=weaknesses_list,
+            strength_profile=strength_profile,
+            scouted_username=scouted_username,
+            scouted_repertoire=scouted_repertoire,
+            scouted_elo=scouted_elo,
+            opponent_submode=opponent_submode,
+            player_color=str(request.player_color),
+        )
+    else:
+        bias = await director_service.produce_initial_bias(
+            mode=str(request.mode),
+            pre_game_prompt=request.pre_game_prompt,
+            player_rating=1500 + request.relative_difficulty,
+            weakness_profile=weakness_profile,
+            strength_profile=strength_profile,
+        )
+
+    session_difficulty = (
+        scouted_elo - 1500
+        if request.mode == SparringMode.opponent_informed
+        else request.relative_difficulty
     )
 
     sparring_session = SparringSession(
         player_id=current_player.id,
         mode=request.mode,
-        focus_area=request.focus_area,
-        relative_difficulty=request.relative_difficulty,
+        focus_area=request.focus_area or (str(bias.get("focus")) if bias.get("focus") else None),
+        relative_difficulty=session_difficulty,
         pre_game_prompt=request.pre_game_prompt,
         mid_game_prompting_enabled=mid_game,
         player_color=request.player_color,
-        opening_eco=opening_eco,
-        opening_name=opening_name,
+        scouting_report_id=request.scouting_report_id,
+        opponent_submode=request.opponent_submode,
+        scouted_username=scouted_username,
+        opening_eco=opening_eco
+        or (str(bias.get("opening_eco")) if bias.get("opening_eco") else None),
+        opening_name=opening_name
+        or (str(bias.get("opening_name")) if bias.get("opening_name") else None),
         opening_pgn=opening_pgn,
         pgn=initial_pgn,
         director_bias=json.dumps(bias),
@@ -310,6 +357,8 @@ async def websocket_sparring(
                 "fen": board.fen(),
                 "turn": "white" if board.turn == chess.WHITE else "black",
                 "director_bias": bias,
+                "scouted_username": sparring_session.scouted_username,
+                "mode": sparring_session.mode,
             }
         )
 
@@ -319,7 +368,11 @@ async def websocket_sparring(
         ) or (board.turn == chess.BLACK and sparring_session.player_color == PlayerColor.black)
 
         if not is_player_turn and not board.is_game_over():
-            target_elo = 1500 + sparring_session.relative_difficulty
+            target_elo = (
+                int(cast(int, bias["target_elo"]))
+                if "target_elo" in bias and bias["target_elo"]
+                else (1500 + sparring_session.relative_difficulty)
+            )
             engine_san = await engine_service.get_move(
                 board.fen(),
                 target_elo=target_elo,
@@ -394,7 +447,11 @@ async def websocket_sparring(
                         break
 
                     # Engine move
-                    target_elo = 1500 + sparring_session.relative_difficulty
+                    target_elo = (
+                        int(cast(int, bias["target_elo"]))
+                        if "target_elo" in bias and bias["target_elo"]
+                        else (1500 + sparring_session.relative_difficulty)
+                    )
                     engine_san = await engine_service.get_move(
                         board.fen(),
                         target_elo=target_elo,

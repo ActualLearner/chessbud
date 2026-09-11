@@ -44,6 +44,7 @@ class RepertoireEntry(SQLModel):
     name: str
     frequency: int
     win_rate: float
+    moves: list[str] = []
 
 
 class RepertoireData(SQLModel):
@@ -70,6 +71,7 @@ class ScoutingReportDetail(SQLModel):
     scouted_username: str
     scouted_platform: str
     total_games: int
+    scouted_elo: int = 1500
     repertoire: RepertoireData
     weaknesses: list[WeaknessItem]
     head_to_head: HeadToHeadComparison

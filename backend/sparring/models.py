@@ -21,6 +21,9 @@ class SparringSessionBase(SQLModel):
     pre_game_prompt: str | None = Field(default=None)
     mid_game_prompting_enabled: bool = Field(default=True)
     player_color: PlayerColor = Field(default=PlayerColor.white)
+    scouting_report_id: uuid.UUID | None = Field(default=None)
+    opponent_submode: str | None = Field(default=None)
+    scouted_username: str | None = Field(default=None)
 
 
 class SparringSession(SparringSessionBase, table=True):

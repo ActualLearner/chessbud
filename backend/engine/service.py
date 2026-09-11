@@ -62,6 +62,24 @@ class EngineService:
             elif "kingside" in str(bias).lower():
                 pref_files = ["f", "g", "h"]
 
+            # Check opening book in bias
+            raw_book = bias.get("opening_book")
+            if isinstance(raw_book, list) and raw_book:
+                book_moves = [str(m) for m in cast(list[object], raw_book)]
+                engine_move_index = (
+                    len(move_history) // 2
+                    if move_history is not None
+                    else (board.fullmove_number - 1)
+                )
+                if 0 <= engine_move_index < len(book_moves):
+                    book_san = book_moves[engine_move_index]
+                    try:
+                        parsed_move = board.parse_san(book_san)
+                        if parsed_move in board.legal_moves:
+                            return board.san(parsed_move)
+                    except Exception:
+                        pass
+
         # 1. Try Maia (lc0 + weights) if available
         maia_model = self._resolve_maia_model(target_elo)
         if self.lc0_path and maia_model:

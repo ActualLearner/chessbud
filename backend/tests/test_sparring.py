@@ -508,3 +508,173 @@ def test_progressive_hint_system(client: TestClient) -> None:
         assert len(events) == 5
         tiers = [e.tier for e in events]
         assert tiers == [1, 2, 3, 4, 1]
+
+
+def test_opponent_informed_sparring_session(client: TestClient) -> None:
+    import json
+    from datetime import timedelta
+
+    from backend.core import database
+    from backend.scouting.models import ScoutingReport
+    from sqlmodel import Session
+
+    # 1. Register and login
+    client.post(
+        "/api/auth/register",
+        json={"email": "oppinformed@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "oppinformed@example.com", "password": "securepassword"},
+    )
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Insert fixture scouting report into database
+    report_id = uuid.uuid4()
+    with Session(database.engine) as db_sess:
+        report = ScoutingReport(
+            id=report_id,
+            player_id=uuid.uuid4(),
+            scouted_username="GothamChess",
+            scouted_platform="chessdotcom",
+            confidence_score="high",
+            report_data=json.dumps(
+                {
+                    "scouted_username": "GothamChess",
+                    "scouted_platform": "chessdotcom",
+                    "total_games": 45,
+                    "scouted_elo": 1780,
+                    "repertoire": {
+                        "white": [
+                            {
+                                "eco": "C50",
+                                "name": "Italian Game",
+                                "frequency": 25,
+                                "win_rate": 70.0,
+                                "moves": ["e4", "Nf3", "Bc4"],
+                            }
+                        ],
+                        "black": [
+                            {
+                                "eco": "B90",
+                                "name": "Sicilian Najdorf",
+                                "frequency": 20,
+                                "win_rate": 60.0,
+                                "moves": ["c5", "d6", "Nf6"],
+                            }
+                        ],
+                    },
+                    "weaknesses": [
+                        {
+                            "category": "Tactical",
+                            "title": "Queenside attack vulnerability",
+                            "metric": "Tactical inaccuracy",
+                            "description": "Susceptible to queenside pawn storm",
+                            "focus_area": "Queenside counterattack",
+                        }
+                    ],
+                    "head_to_head": {
+                        "scouted_win_rate": 55.0,
+                        "player_win_rate": 45.0,
+                        "opening_overlap": ["C50"],
+                        "summary": "Close games",
+                    },
+                    "matchup_summary": "Exploit their Italian Game structures.",
+                }
+            ),
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+        db_sess.add(report)
+        db_sess.commit()
+
+    # 3. Create Opponent-Informed session (Against Strengths, engine is White)
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "opponent_informed",
+            "scouting_report_id": str(report_id),
+            "opponent_submode": "against_strengths",
+            "player_color": "black",  # Engine is White
+        },
+    )
+    assert create_res.status_code == 201
+    created_data = create_res.json()
+    session_id = created_data["session_id"]
+    bias = created_data["director_bias"]
+
+    # Assert calibrated to Scouted Player's Elo (1780)
+    assert bias["target_elo"] == 1780
+    assert bias["scouted_username"] == "GothamChess"
+    assert bias["opponent_submode"] == "against_strengths"
+    assert bias["opening_book"] == ["e4", "Nf3", "Bc4"]
+
+    # Verify session via GET
+    get_res = client.get(f"/api/sparring/sessions/{session_id}", headers=headers)
+    assert get_res.status_code == 200
+    sess_obj = get_res.json()
+    assert sess_obj["mode"] == "opponent_informed"
+    assert sess_obj["scouted_username"] == "GothamChess"
+    assert sess_obj["relative_difficulty"] == 280  # 1780 - 1500
+
+    # 4. Connect via WebSocket and assert engine plays within opening book for first N moves
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        init_msg = ws.receive_json()
+        assert init_msg["type"] == "init"
+        assert init_msg["scouted_username"] == "GothamChess"
+        assert init_msg["mode"] == "opponent_informed"
+
+        # Engine move 1: must be "e4" from opening book
+        e_move_1 = ws.receive_json()
+        assert e_move_1["type"] == "move"
+        assert e_move_1["san"] == "e4"
+
+        # Player move 1: e5
+        ws.send_json({"type": "move", "san": "e5"})
+        p_ack_1 = ws.receive_json()
+        assert p_ack_1["san"] == "e5"
+
+        # Engine move 2: must be "Nf3" from opening book
+        e_move_2 = ws.receive_json()
+        assert e_move_2["type"] == "move"
+        assert e_move_2["san"] == "Nf3"
+
+        # Player move 2: Nc6
+        ws.send_json({"type": "move", "san": "Nc6"})
+        p_ack_2 = ws.receive_json()
+        assert p_ack_2["san"] == "Nc6"
+
+        # Engine move 3: must be "Bc4" from opening book
+        e_move_3 = ws.receive_json()
+        assert e_move_3["type"] == "move"
+        assert e_move_3["san"] == "Bc4"
+
+    # 5. Also verify "against_weaknesses" sub-mode when Player is White (engine is Black)
+    create_res_weak = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "opponent_informed",
+            "scouting_report_id": str(report_id),
+            "opponent_submode": "against_weaknesses",
+            "player_color": "white",  # Engine is Black
+        },
+    )
+    assert create_res_weak.status_code == 201
+    weak_session_id = create_res_weak.json()["session_id"]
+    weak_bias = create_res_weak.json()["director_bias"]
+    assert weak_bias["target_elo"] == 1780
+    assert weak_bias["opening_book"] == ["c5", "d6", "Nf6"]
+
+    with client.websocket_connect(f"/ws/sparring/{weak_session_id}") as ws_weak:
+        ws_weak.receive_json()  # init
+
+        # Player move 1: e4
+        ws_weak.send_json({"type": "move", "san": "e4"})
+        ws_weak.receive_json()  # player ack
+
+        # Engine move 1: must be "c5" from Sicilian Najdorf
+        e_weak_1 = ws_weak.receive_json()
+        assert e_weak_1["type"] == "move"
+        assert e_weak_1["san"] == "c5"

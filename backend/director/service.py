@@ -1,27 +1,32 @@
 # pyright: reportPrivateImportUsage=false, reportUnknownMemberType=false
 import json
-from typing import cast
+from typing import Any, cast
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types as genai_types
 from backend.core.config import settings
+
+_GEMINI_MODEL = "gemini-2.5-flash"
 
 
 class DirectorService:
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or settings.gemini_api_key
-        if self.api_key:
-            genai.configure(api_key=self.api_key)
+        self._client: genai.Client | None = (
+            genai.Client(api_key=self.api_key) if self.api_key else None
+        )
 
     async def generate_practice_suggestions(
         self,
         strengths: list[str],
         weaknesses: list[str],
     ) -> list[str]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_suggestions(weaknesses)
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             prompt = (
                 "You are the ChessBud Director. Analyze the following Player's "
                 "strengths and weaknesses:\n"
@@ -30,32 +35,38 @@ class DirectorService:
                 "Provide 2-3 concise, highly actionable chess practice suggestions for the Player. "
                 'Format as a JSON array of strings: ["suggestion 1", "suggestion 2"].'
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             if "[" in text and "]" in text:
                 start = text.index("[")
                 end = text.rindex("]") + 1
                 parsed = json.loads(text[start:end])
                 if isinstance(parsed, list):
-                    items = cast(list[object], parsed)
-                    return [str(s) for s in items][:3]
-            lines = [
-                line.lstrip("- *0123456789.").strip() for line in text.split("\n") if line.strip()
-            ]
-            return lines[:3] if lines else self._fallback_suggestions(weaknesses)
+                    return [str(item) for item in cast(list[object], parsed)]
+            return self._fallback_suggestions(weaknesses)
         except Exception:
             return self._fallback_suggestions(weaknesses)
 
     def _fallback_suggestions(self, weaknesses: list[str]) -> list[str]:
         suggestions: list[str] = []
-        for w in weaknesses[:2]:
-            suggestions.append(f"Focus tactical drills and opening preparation on {w}.")
+        for w in weaknesses:
+            w_lower = w.lower()
+            if "queenside" in w_lower:
+                suggestions.append(
+                    "Practice defending against queenside pawn storms and flank counterplay."
+                )
+            elif "endgame" in w_lower:
+                suggestions.append("Review fundamental rook endgames and pawn promotion technique.")
+            elif "opening" in w_lower:
+                suggestions.append("Refine your main opening repertoire against critical lines.")
+            else:
+                suggestions.append(f"Focus on deliberate practice around: {w}")
         if not suggestions:
-            suggestions.append("Continue playing sparring sessions to build confidence.")
-            suggestions.append("Focus on piece coordination and king safety in the middlegame.")
-        elif len(suggestions) == 1:
-            suggestions.append("Practice conversion of tactical advantages in quiet positions.")
-        return suggestions
+            suggestions = [
+                "Practice high-pressure tactical puzzles to improve tactical awareness.",
+                "Review recent sparring sessions to analyze recurring inaccuracies.",
+            ]
+        return suggestions[:3]
 
     async def produce_initial_bias(
         self,
@@ -64,18 +75,29 @@ class DirectorService:
         player_rating: int = 1500,
         weakness_profile: list[dict[str, object]] | dict[str, object] | None = None,
         strength_profile: list[dict[str, object]] | dict[str, object] | None = None,
+        scouted_username: str | None = None,
+        scouted_repertoire: dict[str, Any] | None = None,
+        scouted_elo: int | None = None,
+        opponent_submode: str | None = None,
+        player_color: str = "white",
     ) -> dict[str, object]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_bias(
                 mode,
                 pre_game_prompt,
                 player_rating,
                 weakness_profile,
                 strength_profile,
+                scouted_username,
+                scouted_repertoire,
+                scouted_elo,
+                opponent_submode,
+                player_color,
             )
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             weakness_dump = json.dumps(weakness_profile) if weakness_profile else "None"
             strength_dump = json.dumps(strength_profile) if strength_profile else "None"
             prompt = (
@@ -85,13 +107,15 @@ class DirectorService:
                 f"- Pre-Game Prompt: {pre_game_prompt or 'None'}\n"
                 f"- Player Rating: {player_rating}\n"
                 f"- Weakness Profile: {weakness_dump}\n"
-                f"- Strength Profile: {strength_dump}\n\n"
+                f"- Strength Profile: {strength_dump}\n"
+                f"- Scouted Opponent: {scouted_username or 'None'}\n"
+                f"- Opponent Sub-Mode: {opponent_submode or 'None'}\n\n"
                 "Return a JSON object with: style (aggressive, solid, positional, tactical), "
                 "focus (brief text), preferred_files (e.g. ['a', 'b', 'c'] for queenside, "
                 "['f', 'g', 'h'] for kingside, or empty list), opening_restrictions (list of str), "
                 "piece_square_bias (dict or empty)."
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")
@@ -99,6 +123,29 @@ class DirectorService:
                 parsed = json.loads(text[start:end])
                 if isinstance(parsed, dict):
                     res = cast(dict[str, object], parsed)
+                    fallback = self._fallback_bias(
+                        mode,
+                        pre_game_prompt,
+                        player_rating,
+                        weakness_profile,
+                        strength_profile,
+                        scouted_username,
+                        scouted_repertoire,
+                        scouted_elo,
+                        opponent_submode,
+                        player_color,
+                    )
+                    # Preserve critical deterministic fields from fallback
+                    for k in (
+                        "target_elo",
+                        "opening_book",
+                        "opening_name",
+                        "opening_eco",
+                        "scouted_username",
+                        "opponent_submode",
+                    ):
+                        if k in fallback:
+                            res[k] = fallback[k]
                     if weakness_profile:
                         res["weakness_profile"] = weakness_profile
                     if strength_profile:
@@ -110,6 +157,11 @@ class DirectorService:
                 player_rating,
                 weakness_profile,
                 strength_profile,
+                scouted_username,
+                scouted_repertoire,
+                scouted_elo,
+                opponent_submode,
+                player_color,
             )
         except Exception:
             return self._fallback_bias(
@@ -118,6 +170,11 @@ class DirectorService:
                 player_rating,
                 weakness_profile,
                 strength_profile,
+                scouted_username,
+                scouted_repertoire,
+                scouted_elo,
+                opponent_submode,
+                player_color,
             )
 
     def _fallback_bias(
@@ -127,8 +184,98 @@ class DirectorService:
         player_rating: int,
         weakness_profile: list[dict[str, object]] | dict[str, object] | None = None,
         strength_profile: list[dict[str, object]] | dict[str, object] | None = None,
+        scouted_username: str | None = None,
+        scouted_repertoire: dict[str, Any] | None = None,
+        scouted_elo: int | None = None,
+        opponent_submode: str | None = None,
+        player_color: str = "white",
     ) -> dict[str, object]:
-        bias: dict[str, object] = {
+        if mode == "opponent_informed":
+            target_elo = scouted_elo or player_rating
+            submode = opponent_submode or "against_weaknesses"
+            is_player_white = str(player_color).lower() in ("white", "playercolor.white")
+            engine_color = "black" if is_player_white else "white"
+
+            color_repertoire: list[dict[str, Any]] = []
+            if scouted_repertoire is not None:
+                raw_rep: object = scouted_repertoire.get(engine_color, [])
+                if isinstance(raw_rep, list):
+                    raw_list = cast(list[object], raw_rep)
+                    color_repertoire = [
+                        cast(dict[str, Any], r) for r in raw_list if isinstance(r, dict)
+                    ]
+
+            selected_entry: dict[str, Any] | None = None
+            if color_repertoire:
+                if submode == "against_strengths":
+                    sorted_rep = sorted(
+                        color_repertoire,
+                        key=lambda x: (
+                            float(cast(float, x.get("win_rate", 0.0))),
+                            int(cast(int, x.get("frequency", x.get("count", 0)))),
+                        ),
+                        reverse=True,
+                    )
+                    selected_entry = sorted_rep[0]
+                else:
+                    sorted_rep = sorted(
+                        color_repertoire,
+                        key=lambda x: (
+                            float(cast(float, x.get("win_rate", 0.0))),
+                            -int(cast(int, x.get("frequency", x.get("count", 0)))),
+                        ),
+                    )
+                    selected_entry = sorted_rep[0]
+
+            book_moves: list[str] = []
+            opening_name = "Opponent Repertoire"
+            opening_eco: str | None = None
+            if selected_entry:
+                opening_name = str(selected_entry.get("name", "Opponent Repertoire"))
+                eco_val = selected_entry.get("eco")
+                opening_eco = str(eco_val) if eco_val else None
+                raw_moves = selected_entry.get("moves")
+                if isinstance(raw_moves, list):
+                    book_moves = [str(m) for m in cast(list[object], raw_moves)]
+
+            bias: dict[str, object] = {
+                "mode": mode,
+                "target_elo": target_elo,
+                "scouted_username": scouted_username,
+                "opponent_submode": submode,
+                "opening_name": opening_name,
+                "opening_eco": opening_eco,
+                "opening_book": book_moves,
+                "preferred_files": [],
+                "opening_restrictions": [],
+                "piece_square_bias": {},
+            }
+
+            if submode == "against_strengths":
+                bias["style"] = "solid"
+                bias["focus"] = (
+                    f"Practice against {scouted_username}'s primary weapon: {opening_name} "
+                    f"at Elo {target_elo}"
+                )
+            else:
+                bias["style"] = "aggressive"
+                bias["focus"] = (
+                    f"Sparring against {scouted_username}'s vulnerable lines in {opening_name} "
+                    f"at Elo {target_elo}"
+                )
+
+            if weakness_profile:
+                w_text = json.dumps(weakness_profile).lower()
+                if "queenside" in w_text:
+                    bias["preferred_files"] = ["a", "b", "c"]
+                elif "kingside" in w_text:
+                    bias["preferred_files"] = ["f", "g", "h"]
+                elif "center" in w_text or "central" in w_text:
+                    bias["preferred_files"] = ["d", "e"]
+
+            return bias
+
+        bias = {
             "mode": mode,
             "style": "solid" if "solid" in (pre_game_prompt or "").lower() else "balanced",
             "focus": pre_game_prompt or "Standard sparring session",
@@ -172,11 +319,12 @@ class DirectorService:
         prompt: str,
         current_bias: dict[str, object],
     ) -> dict[str, object]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_midgame_bias(prompt, current_bias)
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             prompt_text = (
                 "You are the ChessBud Director. The Player sent a Mid-Game Prompt to redirect the "
                 "engine's move evaluation bias during an ongoing sparring session:\n"
@@ -189,7 +337,7 @@ class DirectorService:
                 "preferred_files (e.g. ['a', 'b', 'c'] if queenside, ['f', 'g', 'h'] if kingside, "
                 "or empty), tactical_focus (boolean)."
             )
-            response = await model.generate_content_async(prompt_text)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt_text])
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")
@@ -229,11 +377,12 @@ class DirectorService:
         fen: str,
         player_rating: int = 1500,
     ) -> dict[str, str]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_hint_tier_1(player_rating)
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             calib = (
                 "foundational reminder"
                 if player_rating < 1000
@@ -248,7 +397,7 @@ class DirectorService:
                 f"Provide a chess principle relevant to this position, calibrated as a {calib}. "
                 "Do not name specific moves or pieces. Keep it concise (1-2 sentences)."
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_1(player_rating)["text"]}
         except Exception:
@@ -278,11 +427,12 @@ class DirectorService:
         player_rating: int = 1500,
         candidate_moves: list[str] | None = None,
     ) -> dict[str, str]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_hint_tier_2()
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             cand_str = ", ".join(candidate_moves[:8]) if candidate_moves else "Standard moves"
             prompt = (
                 "You are the ChessBud Director. Provide Hint Tier 2 for the Player.\n"
@@ -292,7 +442,7 @@ class DirectorService:
                 "Direct attention toward the right type of thinking without naming pieces. "
                 "Point toward board regions or concepts. Keep it concise (1-2 sentences)."
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_2()["text"]}
         except Exception:
@@ -313,11 +463,12 @@ class DirectorService:
         player_rating: int = 1500,
         evaluation: dict[str, object] | None = None,
     ) -> dict[str, str]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_hint_tier_3(evaluation)
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             eval_str = json.dumps(evaluation) if evaluation else "Balanced"
             prompt = (
                 "You are the ChessBud Director. Provide Hint Tier 3 for the Player.\n"
@@ -327,7 +478,7 @@ class DirectorService:
                 "Describe the specific board situation (which piece is in danger, concrete threat) "
                 "without naming the exact move. Keep it concise (1-2 sentences)."
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_3(evaluation)["text"]}
         except Exception:
@@ -351,11 +502,12 @@ class DirectorService:
         evaluation: dict[str, object] | None = None,
         best_move: str = "e4",
     ) -> dict[str, str]:
-        if not self.api_key:
+        if not self._client:
             return self._fallback_hint_tier_4(best_move)
 
         try:
-            model = genai.GenerativeModel("gemini-1.5-flash")
+            client = self._client
+            assert client is not None
             eval_str = json.dumps(evaluation) if evaluation else "Balanced"
             prompt = (
                 "You are the ChessBud Director. Provide Hint Tier 4 for the Player.\n"
@@ -367,7 +519,7 @@ class DirectorService:
                 "'justification' (strategic/tactical reasoning), and 'text' "
                 "(formatted as 'Best move: <move>. <justification>')."
             )
-            response = await model.generate_content_async(prompt)
+            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")
