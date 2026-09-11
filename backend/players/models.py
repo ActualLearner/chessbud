@@ -1,0 +1,33 @@
+import uuid
+from datetime import UTC, datetime
+
+from sqlmodel import Field, SQLModel, UniqueConstraint
+
+
+class PlayerBase(SQLModel):
+    email: str = Field(unique=True, index=True)
+
+
+class Player(PlayerBase, table=True):
+    __tablename__ = "players"  # type: ignore
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    password_hash: str | None = Field(default=None)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class PlayerPublic(PlayerBase):
+    id: uuid.UUID
+    created_at: datetime
+
+
+class OAuthAccount(SQLModel, table=True):
+    __tablename__ = "oauth_accounts"  # type: ignore
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_user_id"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    player_id: uuid.UUID = Field(foreign_key="players.id")
+    provider: str
+    provider_user_id: str

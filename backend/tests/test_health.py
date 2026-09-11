@@ -1,11 +1,11 @@
-from fastapi.testclient import TestClient
-
+import httpx
 from backend.main import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
 
 def test_health() -> None:
-    response = client.get("/health")
+    response: httpx.Response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}

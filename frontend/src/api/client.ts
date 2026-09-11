@@ -1,11 +1,23 @@
-/**
- * Typed API client generated from FastAPI's OpenAPI schema.
- * Run `npm run gen:types` to regenerate schema.d.ts after backend changes.
- */
-import createClient from "openapi-fetch";
-// schema.d.ts is generated — run `npm run gen:types` first
-// import type { paths } from "./schema.d.ts";
+import createClient, { type Middleware } from "openapi-fetch";
+import type { paths } from "./schema";
+import { useAuthStore } from "../stores/auth";
 
-// Placeholder until types are generated
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const api = createClient<any>({ baseUrl: "/api" });
+export const api = createClient<paths>({ baseUrl: "" });
+
+const authMiddleware: Middleware = {
+  onRequest({ request }) {
+    const token = useAuthStore.getState().token;
+    if (token) {
+      request.headers.set("Authorization", `Bearer ${token}`);
+    }
+    return request;
+  },
+  onResponse({ response }) {
+    if (response.status === 401) {
+      useAuthStore.getState().clearAuth();
+    }
+    return response;
+  },
+};
+
+api.use(authMiddleware);

@@ -1,7 +1,8 @@
+from backend.auth.router import router as auth_router
+from backend.core.config import settings
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from backend.core.config import settings
+from starlette.middleware.sessions import SessionMiddleware
 
 app = FastAPI(
     title="ChessBud API",
@@ -16,6 +17,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(SessionMiddleware, secret_key=settings.jwt_secret)
+
+app.include_router(auth_router)
 
 
 @app.get("/health")
