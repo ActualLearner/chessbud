@@ -62,27 +62,26 @@ def detect_tactical_motifs(
                 board.push(move)
                 next_player_move = moves[i + 1] if i + 1 < len(moves) else None
                 if next_player_move is not None:
-                    opp_hanging = False
+                    # Opponent piece is hanging — did the player fail to capture it?
                     for sq in chess.SQUARES:
                         piece = board.piece_at(sq)
                         if piece and piece.color == opp_color and piece.piece_type != chess.KING:
                             if len(board.attackers(p_color, sq)) > len(board.attackers(opp_color, sq)):
                                 if next_player_move.to_square != sq:
-                                    opp_hanging = True
+                                    # Player had a free capture and didn't take it
+                                    hanging_piece_missed += 1
                                     break
 
-                    player_hanging = False
+                    # Player's own piece is hanging — did the player fail to move it away?
                     for sq in chess.SQUARES:
                         piece = board.piece_at(sq)
                         if piece and piece.color == p_color and piece.piece_type != chess.KING:
                             if len(board.attackers(opp_color, sq)) > len(board.attackers(p_color, sq)):
-                                attackers = board.attackers(opp_color, sq)
-                                if next_player_move.to_square not in attackers:
-                                    player_hanging = True
+                                # Player's piece is under-defended; did they move it away?
+                                if next_player_move.from_square != sq:
+                                    # Player left their piece hanging instead of resolving it
+                                    hanging_piece_missed += 1
                                     break
-
-                    if opp_hanging or player_hanging:
-                        hanging_piece_missed += 1
 
                 has_pin = any(
                     board.is_pinned(p_color, sq)
@@ -93,6 +92,7 @@ def detect_tactical_motifs(
                     positions_with_pin += 1
             else:
                 board.push(move)
+
                 piece = board.piece_at(move.to_square)
                 if piece and piece.color == p_color and piece.piece_type == chess.KNIGHT:
                     attacked_squares = board.attacks(move.to_square)
