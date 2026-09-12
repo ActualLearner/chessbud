@@ -4,28 +4,23 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 import chess.pgn
-from backend.data_sources.models import Game, PlayerColor
+from backend.data_sources.models import (
+    CONFIDENCE_HIGH_THRESHOLD,
+    CONFIDENCE_LOW_THRESHOLD,
+    Game,
+    PlayerColor,
+    game_is_loss,
+    game_is_win,
+)
 from backend.insights.schemas import ConfidenceScore, InsightItem
 
 
 def calculate_confidence(total_games: int) -> ConfidenceScore:
-    if total_games < 20:
+    if total_games < CONFIDENCE_LOW_THRESHOLD:
         return ConfidenceScore.Low
-    if total_games <= 60:
+    if total_games < CONFIDENCE_HIGH_THRESHOLD:
         return ConfidenceScore.Moderate
     return ConfidenceScore.High
-
-
-def is_player_win(game: Game) -> bool:
-    if game.player_color == PlayerColor.white:
-        return game.result.strip() in ["1-0", "win"]
-    return game.result.strip() in ["0-1", "win"]
-
-
-def is_player_loss(game: Game) -> bool:
-    if game.player_color == PlayerColor.white:
-        return game.result.strip() in ["0-1", "loss"]
-    return game.result.strip() in ["1-0", "loss"]
 
 
 def compute_insights(
@@ -35,6 +30,7 @@ def compute_insights(
     confidence = calculate_confidence(total)
     if total == 0:
         return confidence, [], []
+
 
     strengths: list[InsightItem] = []
     weaknesses: list[InsightItem] = []
@@ -60,8 +56,8 @@ def compute_insights(
         full_key = f"{op_key} ({g.player_color.value.capitalize()})"
         opening_stats[full_key]["total"] += 1
 
-        win = is_player_win(g)
-        loss = is_player_loss(g)
+        win = game_is_win(g.result, g.player_color)
+        loss = game_is_loss(g.result, g.player_color)
         if win:
             opening_stats[full_key]["wins"] += 1
         elif loss:

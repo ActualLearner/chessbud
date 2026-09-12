@@ -54,3 +54,26 @@ class Game(SQLModel, table=True):
     player_color: PlayerColor
     played_at: datetime
     imported_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+# ---------------------------------------------------------------------------
+# Shared game result helpers — canonical source of truth for win/loss logic.
+# Both insights.engine and scouting.service import from here to avoid drift.
+# ---------------------------------------------------------------------------
+
+#: Confidence tier thresholds (games). < LOW_THRESHOLD = Low; < HIGH_THRESHOLD = Moderate; else High.
+CONFIDENCE_LOW_THRESHOLD: int = 20
+CONFIDENCE_HIGH_THRESHOLD: int = 61  # exclusive upper bound for Moderate (i.e. <= 60)
+
+
+def game_is_win(result: str, color: PlayerColor) -> bool:
+    """Return True when the player holding *color* won the game."""
+    win_results = {"1-0", "win"} if color == PlayerColor.white else {"0-1", "win"}
+    return result.strip() in win_results
+
+
+def game_is_loss(result: str, color: PlayerColor) -> bool:
+    """Return True when the player holding *color* lost the game."""
+    loss_results = {"0-1", "loss"} if color == PlayerColor.white else {"1-0", "loss"}
+    return result.strip() in loss_results
+

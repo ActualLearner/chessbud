@@ -5,7 +5,14 @@ from typing import Any, cast
 
 from backend.data_sources.clients.chessdotcom import ChessDotComClient
 from backend.data_sources.clients.lichess import LichessClient
-from backend.data_sources.models import Game, PlayerColor
+from backend.data_sources.models import (
+    CONFIDENCE_HIGH_THRESHOLD,
+    CONFIDENCE_LOW_THRESHOLD,
+    Game,
+    PlayerColor,
+    game_is_loss,
+    game_is_win,
+)
 from backend.data_sources.parser import ParsedGameData
 from backend.director.service import director_service
 from backend.scouting.models import (
@@ -21,9 +28,9 @@ from sqlmodel import Session, select
 
 
 def compute_confidence(game_count: int) -> ScoutingConfidence:
-    if game_count < 20:
+    if game_count < CONFIDENCE_LOW_THRESHOLD:
         return ScoutingConfidence.low
-    if game_count <= 60:
+    if game_count < CONFIDENCE_HIGH_THRESHOLD:
         return ScoutingConfidence.moderate
     return ScoutingConfidence.high
 
@@ -40,12 +47,7 @@ def compute_repertoire(games: list[ParsedGameData]) -> RepertoireData:
         eco = g.opening_eco or "A00"
         name = g.opening_name or "Unknown Opening"
         key = f"{eco}:{name}"
-        is_win = (
-            g.player_color == PlayerColor.white
-            and g.result in ("1-0", "win")
-            or g.player_color == PlayerColor.black
-            and g.result in ("0-1", "win")
-        )
+        is_win = game_is_win(g.result, g.player_color)
 
         target = white_stats if g.player_color == PlayerColor.white else black_stats
         target[key]["eco"] = eco
@@ -84,13 +86,7 @@ def compute_scouted_weaknesses(games: list[ParsedGameData]) -> list[WeaknessItem
     for g in games:
         op = g.opening_name or g.opening_eco or "General Opening"
         loss_openings[op]["total"] += 1
-        is_loss = (
-            g.player_color == PlayerColor.white
-            and g.result in ("0-1", "loss")
-            or g.player_color == PlayerColor.black
-            and g.result in ("1-0", "loss")
-        )
-        if is_loss:
+        if game_is_loss(g.result, g.player_color):
             loss_openings[op]["losses"] += 1
 
     for op, data in loss_openings.items():
@@ -106,19 +102,8 @@ def compute_scouted_weaknesses(games: list[ParsedGameData]) -> list[WeaknessItem
                 )
             )
 
-    if not weaknesses:
-        weaknesses.append(
-            WeaknessItem(
-                category="Tactical Pressure",
-                title="Vulnerable to sharp counterattacks",
-                metric="Suboptimal tactical conversion",
-                description=(
-                    "Engine analysis indicates vulnerability to sudden tactical pawn breaks."
-                ),
-                focus_area="Tactical counterplay",
-            )
-        )
-
+    # No fabricated fallback — return empty list when no weaknesses detected.
+    # The UI handles this gracefully ("No weaknesses detected").
     return weaknesses[:3]
 
 
@@ -129,24 +114,14 @@ def compute_head_to_head(
     scouted_wins = sum(
         1
         for g in scouted_games
-        if (
-            g.player_color == PlayerColor.white
-            and g.result in ("1-0", "win")
-            or g.player_color == PlayerColor.black
-            and g.result in ("0-1", "win")
-        )
+        if game_is_win(g.result, g.player_color)
     )
     scouted_rate = round((scouted_wins / len(scouted_games)) * 100.0, 1) if scouted_games else 50.0
 
     player_wins = sum(
         1
         for g in player_games
-        if (
-            g.player_color == PlayerColor.white
-            and g.result in ("1-0", "win")
-            or g.player_color == PlayerColor.black
-            and g.result in ("0-1", "win")
-        )
+        if game_is_win(g.result, g.player_color)
     )
     player_rate = round((player_wins / len(player_games)) * 100.0, 1) if player_games else 50.0
 
@@ -167,6 +142,7 @@ def compute_head_to_head(
     )
 
 
+
 async def generate_matchup_summary(
     scouted_username: str,
     repertoire: RepertoireData,
@@ -177,18 +153,21 @@ async def generate_matchup_summary(
     top_black = repertoire.black[0].name if repertoire.black else "c5 lines"
     top_weakness = weaknesses[0].title if weaknesses else "tactical complications"
 
-    if not director_service.api_key:
-        return (
-            f"Matchup Strategy against {scouted_username}: The scouted opponent relies on "
-            f"{top_white} as White and {top_black} as Black. They show clear vulnerabilities "
-            f"in {top_weakness}. Recommended game plan: Target their preferred pawn structures "
-            f"early, dispute key open files, and exploit tactical inaccuracies in the middlegame."
-        )
+    _fallback = (
+        f"Matchup Strategy against {scouted_username}: The scouted opponent relies on "
+        f"{top_white} as White and {top_black} as Black. They show clear vulnerabilities "
+        f"in {top_weakness}. Recommended game plan: Target their preferred pawn structures "
+        f"early, dispute key open files, and exploit tactical inaccuracies in the middlegame."
+    )
+
+    if not director_service._client:
+        return _fallback
 
     try:
-        import google.generativeai as genai
+        from google import genai as _genai
 
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        client = director_service._client
+        assert client is not None
         h2h_scouted = head_to_head.scouted_win_rate
         h2h_player = head_to_head.player_win_rate
         weakness_titles = ", ".join(w.title for w in weaknesses)
@@ -202,19 +181,16 @@ async def generate_matchup_summary(
             "Provide a concise, 2-3 sentence strategic game plan detailing how to exploit "
             "their tendencies."
         )
-        response = await model.generate_content_async(prompt)
-        text = str(response.text).strip()
+        response = await client.aio.models.generate_content(
+            model="gemini-2.5-flash", contents=[prompt]
+        )
+        text = str(response.text).strip() if response.text else ""
         if text:
             return text
     except Exception:
         pass
 
-    return (
-        f"Matchup Strategy against {scouted_username}: The scouted opponent relies on "
-        f"{top_white} as White and {top_black} as Black. They show clear vulnerabilities "
-        f"in {top_weakness}. Recommended game plan: Target their preferred pawn structures "
-        f"early, dispute key open files, and exploit tactical inaccuracies in the middlegame."
-    )
+    return _fallback
 
 
 class ScoutingService:
