@@ -1,0 +1,23 @@
+# Python
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.pytest_cache/
+backend/.basedpyright/
+
+# Frontend (not needed in backend image)
+frontend/
+node_modules/
+
+# Git
+.git/
+.gitignore
+
+# Docs
+docs/
+*.md
+
+# Dev files
+.env
+.env.*
