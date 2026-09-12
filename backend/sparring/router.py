@@ -24,6 +24,7 @@ from backend.sparring.models import (
     SparringMode,
     SparringSession,
 )
+from backend.sparring.bias import blend_bias
 from backend.sparring.service import save_completed_game
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlmodel import Session, select
@@ -413,6 +414,8 @@ async def websocket_sparring(
             )
 
         current_ply_delivered_tier: int = 0
+        pending_bias: dict[str, Any] | None = None
+        blend_factor: float = 0.0
 
         try:
             while True:
@@ -467,15 +470,29 @@ async def websocket_sparring(
                         break
 
                     # Engine move
+                    active_bias = bias
+                    if pending_bias is not None:
+                        blend_factor = min(1.0, blend_factor + 0.25)
+                        active_bias = blend_bias(bias, pending_bias, blend_factor)
+                        if blend_factor >= 1.0:
+                            bias = pending_bias
+                            pending_bias = None
+                            blend_factor = 0.0
+                        sparring_session.director_bias = json.dumps(
+                            active_bias if pending_bias is not None else bias
+                        )
+                        db_session.add(sparring_session)
+                        db_session.commit()
+
                     target_elo = (
-                        int(cast(int, bias["target_elo"]))
-                        if "target_elo" in bias and bias["target_elo"]
+                        int(cast(int, active_bias["target_elo"]))
+                        if "target_elo" in active_bias and active_bias["target_elo"]
                         else (1500 + sparring_session.relative_difficulty)
                     )
                     engine_san = await engine_service.get_move(
                         board.fen(),
                         target_elo=target_elo,
-                        bias=bias,
+                        bias=active_bias,
                     )
                     engine_move = board.parse_san(engine_san)
                     board.push(engine_move)
@@ -533,15 +550,14 @@ async def websocket_sparring(
                         continue
                     prompt_text = str(data.get("text", ""))
                     move_hist = [board.san(m) for m in board.move_stack]
-                    bias = await director_service.produce_midgame_bias(
+                    new_bias = await director_service.produce_midgame_bias(
                         fen=board.fen(),
                         move_history=move_hist,
                         prompt=prompt_text,
                         current_bias=bias,
                     )
-                    sparring_session.director_bias = json.dumps(bias)
-                    db_session.add(sparring_session)
-                    db_session.commit()
+                    pending_bias = new_bias
+                    blend_factor = 0.0
                     await websocket.send_json(
                         {
                             "type": "prompt_acknowledged",

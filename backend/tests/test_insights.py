@@ -517,3 +517,121 @@ def test_insights_generation_and_patterns(client: TestClient) -> None:
 
         # Assert suggestions
         assert data["suggestions"] == mock_suggestions
+
+
+KNIGHT_FORK_PGN = """[Event "Knight Fork Test"]
+[Site "ChessBud"]
+[Date "2026.01.01"]
+[White "TestPlayer"]
+[Black "Opponent"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7 7. Qf3+ 1-0"""
+
+HANGING_PIECE_PGN = """[Event "Hanging Piece Test"]
+[Site "ChessBud"]
+[Date "2026.01.01"]
+[White "TestPlayer"]
+[Black "Opponent"]
+[Result "1-0"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 c6 5. Nf3 Bg4 6. h3 Nd7 7. Be2 1-0"""
+
+
+def test_tactical_motifs_detects_knight_fork() -> None:
+    from backend.insights.engine import detect_tactical_motifs
+
+    motifs = detect_tactical_motifs(KNIGHT_FORK_PGN)
+    assert motifs.get("knight_fork_opportunities", 0) >= 1
+
+
+def test_tactical_motifs_detects_hanging_piece_missed() -> None:
+    from backend.insights.engine import detect_tactical_motifs
+
+    motifs = detect_tactical_motifs(HANGING_PIECE_PGN)
+    assert motifs.get("hanging_piece_missed", 0) > 0
+
+
+def test_compute_insights_with_tactical_motifs_detects_weakness() -> None:
+    from backend.insights.engine import compute_insights
+
+    games = [
+        Game(
+            player_id=uuid.uuid4(),
+            external_id=f"hang_{i}",
+            pgn=HANGING_PIECE_PGN,
+            result="1-0",
+            opening_eco="B01",
+            opening_name="Scandinavian Defense",
+            player_color=PlayerColor.white,
+            played_at=datetime.now(UTC),
+        )
+        for i in range(3)
+    ]
+    _, _, weaknesses = compute_insights(games)
+    weakness_titles = [w.title for w in weaknesses]
+    assert "Misses Hanging Piece Opportunities" in weakness_titles
+
+
+PIN_PGN = """[Event "Pin Test"]
+[Site "ChessBud"]
+[Date "2026.01.01"]
+[White "TestPlayer"]
+[Black "Opponent"]
+[Result "1/2-1/2"]
+
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. e3 Bb4 5. Bd2 O-O 6. a3 Be7 1/2-1/2"""
+
+
+def test_tactical_motifs_detects_pins_and_computes_weakness() -> None:
+    from backend.insights.engine import compute_insights, detect_tactical_motifs
+
+    motifs = detect_tactical_motifs(PIN_PGN)
+    assert motifs.get("positions_with_pin", 0) >= 1
+
+    games = [
+        Game(
+            player_id=uuid.uuid4(),
+            external_id=f"pin_{i}",
+            pgn=PIN_PGN,
+            result="1/2-1/2",
+            opening_eco="D30",
+            opening_name="Queen's Gambit Declined",
+            player_color=PlayerColor.white,
+            played_at=datetime.now(UTC),
+        )
+        for i in range(4)
+    ]
+    _, _, weaknesses = compute_insights(games)
+    weakness_titles = [w.title for w in weaknesses]
+    assert "Frequently Plays Into Absolute Pins" in weakness_titles
+
+
+def test_compute_insights_with_knight_forks_detects_strength() -> None:
+    from backend.insights.engine import compute_insights
+
+    games = [
+        Game(
+            player_id=uuid.uuid4(),
+            external_id=f"fork_{i}",
+            pgn=KNIGHT_FORK_PGN,
+            result="1-0",
+            opening_eco="C57",
+            opening_name="Italian Game",
+            player_color=PlayerColor.white,
+            played_at=datetime.now(UTC),
+        )
+        for i in range(3)
+    ]
+    _, strengths, _ = compute_insights(games)
+    strength_titles = [s.title for s in strengths]
+    assert "Knight Fork Vision" in strength_titles
+
+
+def test_detect_tactical_motifs_handles_exceptions_gracefully() -> None:
+    from backend.insights.engine import detect_tactical_motifs
+
+    assert detect_tactical_motifs("") == {}
+    assert detect_tactical_motifs("invalid pgn syntax %%%") == {}
+
+

@@ -160,13 +160,11 @@ async def generate_matchup_summary(
         f"early, dispute key open files, and exploit tactical inaccuracies in the middlegame."
     )
 
-    if not director_service._client:
+    if not director_service.client:
         return _fallback
 
     try:
-        from google import genai as _genai
-
-        client = director_service._client
+        client = director_service.client
         assert client is not None
         h2h_scouted = head_to_head.scouted_win_rate
         h2h_player = head_to_head.player_win_rate

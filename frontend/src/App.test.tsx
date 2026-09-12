@@ -26,8 +26,79 @@ function renderWithRouter(initialEntries: string[] = ["/"]) {
 
 describe("Auth and Navigation", () => {
   beforeEach(() => {
+    localStorage.clear();
     useAuthStore.getState().clearAuth();
     vi.restoreAllMocks();
+  });
+
+  it("after login, refreshing the page (re-mounting the app) keeps the player logged in", async () => {
+    const user = userEvent.setup();
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    vi.spyOn(api, "POST").mockResolvedValueOnce({
+      data: {
+        access_token: "persistent-jwt-token",
+        player: {
+          id: "123e4567-e89b-12d3-a456-426614174000",
+          email: "player@example.com",
+          created_at: new Date().toISOString(),
+          onboarding_dismissed: true,
+        },
+      },
+      error: undefined,
+      response: new Response(),
+    });
+
+    vi.spyOn(api, "GET").mockImplementation((path: unknown) => {
+      if (path === "/api/profile/insights") {
+        return Promise.resolve({
+          data: {
+            confidence_score: "Low",
+            total_games: 0,
+            strengths: [],
+            weaknesses: [],
+            suggestions: [],
+          },
+          error: undefined,
+          response: new Response(),
+        } as never);
+      }
+      return Promise.resolve({
+        data: {
+          player: {
+            id: "123e4567-e89b-12d3-a456-426614174000",
+            email: "player@example.com",
+            created_at: new Date().toISOString(),
+            onboarding_dismissed: true,
+          },
+          data_sources: [],
+        },
+        error: undefined,
+        response: new Response(),
+      } as never);
+    });
+
+    const { unmount } = renderWithRouter(["/login"]);
+
+    await user.type(screen.getByLabelText(/Email/i), "player@example.com");
+    await user.type(screen.getByLabelText(/Password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /Sign In/i }));
+
+    expect(await screen.findByText(/ChessBud Dashboard/i)).toBeInTheDocument();
+    expect(setItemSpy).toHaveBeenCalledWith("chessbud_token", "persistent-jwt-token");
+
+    unmount();
+
+    // Simulate page refresh / re-mount where in-memory state is re-read from localStorage
+    useAuthStore.setState({
+      token: localStorage.getItem("chessbud_token"),
+      player: null,
+    });
+
+    renderWithRouter(["/"]);
+
+    expect(await screen.findByText(/ChessBud Dashboard/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Player Login/i })).not.toBeInTheDocument();
   });
 
   it("redirects unauthenticated player from protected route to login", async () => {

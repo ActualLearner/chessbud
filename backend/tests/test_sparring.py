@@ -817,3 +817,94 @@ def test_hint_request_starts_at_tier_one_and_resets_after_player_move(
         assert hint_reset["tier"] == 1
 
 
+def test_blend_bias_pure_function() -> None:
+    from backend.sparring.bias import blend_bias
+
+    result = blend_bias({"target_elo": 1400}, {"target_elo": 1800}, 0.5)
+    assert result == {"target_elo": 1600}
+
+
+def test_mid_game_prompt_gradual_bias_incorporation(client: TestClient) -> None:
+    import json
+    from unittest.mock import AsyncMock, patch
+    from sqlmodel import Session, select
+    from backend.core import database
+    from backend.sparring.models import SparringSession
+
+    client.post(
+        "/api/auth/register",
+        json={"email": "gradualbias@example.com", "password": "securepassword"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "gradualbias@example.com", "password": "securepassword"},
+    )
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    create_res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "freeform",
+            "relative_difficulty": -100,  # 1500 - 100 = 1400 initial Elo
+            "mid_game_prompting_enabled": True,
+            "player_color": "white",
+        },
+    )
+    session_id = create_res.json()["session_id"]
+
+    new_bias_payload = {
+        "target_elo": 1800,
+        "style": "aggressive",
+        "preferred_files": ["a", "b", "c"],
+    }
+
+    with patch(
+        "backend.director.service.DirectorService.produce_midgame_bias",
+        new_callable=AsyncMock,
+        return_value=new_bias_payload,
+    ):
+        with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+            ws.receive_json()  # init
+
+            # Send prompt requesting higher Elo aggressive play
+            ws.send_json({"type": "prompt", "text": "Play much stronger and aggressive"})
+            ack = ws.receive_json()
+            assert ack["type"] == "prompt_acknowledged"
+
+            # Move 1:
+            ws.send_json({"type": "move", "san": "d4"})
+            ws.receive_json()  # echo
+            ws.receive_json()  # engine move
+
+            with Session(database.engine) as db_session:
+                s1 = db_session.exec(
+                    select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
+                ).first()
+                assert s1 is not None
+                assert s1.director_bias is not None
+                bias_1 = json.loads(s1.director_bias)
+                # After 1 move: blend factor 0.25 -> target_elo is between 1400 and 1800 (1500)
+                assert bias_1["target_elo"] == 1500
+                assert 1400 < bias_1["target_elo"] < 1800
+
+            # Moves 2, 3, 4
+            moves = ["c4", "Nc3", "e4"]
+            for m in moves:
+                ws.send_json({"type": "move", "san": m})
+                ws.receive_json()  # echo
+                ws.receive_json()  # engine move
+
+            # After 4 total engine moves: blend factor reaches 1.0, fully applied (1800)
+            with Session(database.engine) as db_session:
+                s4 = db_session.exec(
+                    select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
+                ).first()
+                assert s4 is not None
+                assert s4.director_bias is not None
+                bias_4 = json.loads(s4.director_bias)
+                assert bias_4["target_elo"] == 1800
+                assert bias_4.get("style") == "aggressive"
+
+
+

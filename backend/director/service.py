@@ -15,6 +15,10 @@ class DirectorService:
             genai.Client(api_key=self.api_key) if self.api_key else None
         )
 
+    @property
+    def client(self) -> genai.Client | None:
+        return self._client
+
     async def generate_practice_suggestions(
         self,
         strengths: list[str],
