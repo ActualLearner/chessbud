@@ -26,7 +26,8 @@ RUN pip install --no-cache-dir \
     "python-multipart>=0.0.9" \
     "pydantic-settings>=2.5" \
     "starlette>=0.41" \
-    "itsdangerous>=2.2"
+    "itsdangerous>=2.2" \
+    "email-validator>=2.1"
 
 # Copy source code
 COPY backend/ backend/
