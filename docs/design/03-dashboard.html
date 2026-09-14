@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessBud — Player Dashboard (Mockup)</title>
+  <style>
+    :root {
+      --brand-primary: #7c3aed;
+      --brand-secondary: #4f46e5;
+      --brand-accent: #f59e0b;
+      --bg-base: #0f0f11;
+      --bg-surface: #18181b;
+      --bg-raised: #27272a;
+      --bg-overlay: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --border-subtle: #27272a;
+      --border-default: #3f3f46;
+      --border-strong: #52525b;
+      --color-success: #22c55e;
+      --color-warning: #f59e0b;
+      --color-danger: #ef4444;
+      --color-info: #3b82f6;
+      --strength-bg: rgba(34, 197, 94, 0.12);
+      --strength-border: rgba(34, 197, 94, 0.35);
+      --strength-text: #86efac;
+      --weakness-bg: rgba(239, 68, 68, 0.12);
+      --weakness-border: rgba(239, 68, 68, 0.35);
+      --weakness-text: #fca5a5;
+      --radius-sm: 0.25rem;
+      --radius-md: 0.5rem;
+      --radius-lg: 0.75rem;
+      --radius-xl: 1rem;
+      --radius-full: 9999px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navigation */
+    .top-nav {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--brand-primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .nav-link {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      padding: 0.4rem 0.8rem;
+      border-radius: var(--radius-md);
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      color: var(--text-primary);
+      background: var(--bg-raised);
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.35rem 0.75rem;
+      background: var(--bg-raised);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-full);
+      font-size: 0.85rem;
+    }
+
+    .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--brand-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Main Container */
+    .dashboard-main {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5rem;
+      flex: 1;
+    }
+
+    /* Page Header */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+
+    .page-title {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .page-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin-top: 0.25rem;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1.25rem;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--brand-primary);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: #6d28d9;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-raised);
+      color: var(--text-primary);
+      border-color: var(--border-default);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-overlay);
+      border-color: var(--border-strong);
+    }
+
+    /* Data Sources Widget */
+    .section-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 1.75rem 2rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+
+    .section-heading {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .sources-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .source-pill {
+      background: var(--bg-raised);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .source-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .source-logo {
+      font-size: 1.5rem;
+    }
+
+    .source-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .source-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .status-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: var(--radius-full);
+    }
+
+    .status-synced {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .status-syncing {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    /* Director Banner */
+    .director-banner {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.15), rgba(79, 70, 229, 0.08));
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: var(--radius-xl);
+      padding: 1.5rem 1.75rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .director-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-lg);
+      background: var(--brand-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+    }
+
+    .director-content h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+      color: #c4b5fd;
+    }
+
+    .director-content p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* Matrix Columns */
+    .matrix-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+
+    .matrix-column {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .matrix-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .matrix-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .matrix-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .strength-card {
+      border-left: 4px solid var(--color-success);
+    }
+
+    .weakness-card {
+      border-left: 4px solid var(--color-danger);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .category-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-raised);
+      color: var(--text-muted);
+    }
+
+    .metric-badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .metric-good { color: var(--color-success); }
+    .metric-bad { color: var(--color-danger); }
+
+    .card-headline {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .card-desc {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .btn-action-card {
+      margin-top: 0.5rem;
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-default);
+      background: var(--bg-raised);
+      color: var(--text-primary);
+      cursor: pointer;
+      align-self: flex-start;
+      transition: all 0.2s;
+    }
+
+    .btn-action-card:hover {
+      background: var(--brand-primary);
+      border-color: var(--brand-primary);
+      color: #fff;
+    }
+
+    /* Modal styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-dialog {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xl);
+      max-width: 480px;
+      width: 90%;
+      padding: 2rem;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .modal-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+      font-weight: 500;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 0.75rem 0.9rem;
+      background: var(--bg-raised);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      margin-top: 1.75rem;
+    }
+
+    @media (max-width: 860px) {
+      .matrix-container { grid-template-columns: 1fr; }
+      .top-nav { padding: 0 1rem; }
+      .dashboard-main { padding: 1.5rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="top-nav">
+    <a href="/" class="brand-wrap">
+      <div class="brand-icon">♟</div>
+      <span>ChessBud</span>
+    </a>
+    <nav class="nav-menu">
+      <a href="/dashboard" class="nav-link active">Dashboard</a>
+      <a href="/sparring" class="nav-link">Sparring</a>
+      <a href="/scouting" class="nav-link">Scouting</a>
+    </nav>
+    <div class="user-pill">
+      <div class="avatar">GM</div>
+      <span>player@chessbud.dev</span>
+    </div>
+  </header>
+
+  <main class="dashboard-main">
+    <!-- Page Header -->
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">Player Insights & Training</h1>
+        <p class="page-subtitle">Based on 142 games analyzed across Chess.com and Lichess</p>
+      </div>
+      <div class="header-actions">
+        <a href="/sparring" class="btn btn-primary">⚔️ Start Sparring</a>
+        <a href="/scouting" class="btn btn-secondary">🔭 Scout Opponent</a>
+        <button class="btn btn-secondary" onclick="openConnectModal()">+ Connect Account</button>
+        <a href="https://chessbud-api.azurewebsites.net/api/profile/export" class="btn btn-secondary" download>📥 Export PGN</a>
+      </div>
+    </section>
+
+    <!-- Data Sources Widget -->
+    <section class="section-card">
+      <div class="section-header">
+        <h2 class="section-heading">Connected Platforms</h2>
+        <span class="status-badge status-synced">Sync active • Last updated 12m ago</span>
+      </div>
+      <div class="sources-grid">
+        <div class="source-pill">
+          <div class="source-meta">
+            <span class="source-logo">🟢</span>
+            <div>
+              <div class="source-title">Chess.com</div>
+              <div class="source-subtitle">@magnus_fan99 • 84 games</div>
+            </div>
+          </div>
+          <span class="status-badge status-synced">Synced</span>
+        </div>
+        <div class="source-pill">
+          <div class="source-meta">
+            <span class="source-logo">⚪</span>
+            <div>
+              <div class="source-title">Lichess</div>
+              <div class="source-subtitle">@rapid_warrior • 58 games</div>
+            </div>
+          </div>
+          <span class="status-badge status-synced">Synced</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Director Coaching Suggestion -->
+    <section class="director-banner">
+      <div class="director-avatar">🎬</div>
+      <div class="director-content">
+        <h3>The Director's Daily Recommendation</h3>
+        <p>
+          "You have great knight endgame technique (+78% win rate), but you frequently drop queenside pawns to absolute pins against French Defense setups. I recommend a <strong>Weakness Targeting session</strong> focusing on absolute pin defense."
+        </p>
+      </div>
+    </section>
+
+    <!-- Strengths & Weaknesses Matrix -->
+    <div class="matrix-container">
+      <!-- Strengths -->
+      <section class="matrix-column">
+        <h2 class="matrix-title">
+          <span>🛡️ Verified Strengths</span>
+          <span class="status-badge status-synced">High Confidence</span>
+        </h2>
+
+        <article class="matrix-card strength-card">
+          <div class="card-top">
+            <span class="category-badge">Endgame</span>
+            <span class="metric-badge metric-good">78% Win Rate</span>
+          </div>
+          <h3 class="card-headline">Minor Piece Conversion</h3>
+          <p class="card-desc">Accurate pawn promotion technique and king activity in Bishop vs. Knight endgames.</p>
+          <button class="btn-action-card" onclick="location.href='/sparring?mode=strength_testing&focus=minor_piece_endgame'">Test This Strength →</button>
+        </article>
+
+        <article class="matrix-card strength-card">
+          <div class="card-top">
+            <span class="category-badge">Tactics</span>
+            <span class="metric-badge metric-good">92% Fork Vision</span>
+          </div>
+          <h3 class="card-headline">Knight Fork Exploitation</h3>
+          <p class="card-desc">Identifies tactical knight fork squares within 2 plies in tactical middlegames.</p>
+          <button class="btn-action-card" onclick="location.href='/sparring?mode=strength_testing&focus=knight_forks'">Test This Strength →</button>
+        </article>
+      </section>
+
+      <!-- Weaknesses -->
+      <section class="matrix-column">
+        <h2 class="matrix-title">
+          <span>🎯 Target Weaknesses</span>
+          <span class="status-badge" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.3)">Priority Drills</span>
+        </h2>
+
+        <article class="matrix-card weakness-card">
+          <div class="card-top">
+            <span class="category-badge">Tactics</span>
+            <span class="metric-badge metric-bad">5 Blunders / 10 Games</span>
+          </div>
+          <h3 class="card-headline">Vulnerability to Absolute Pins</h3>
+          <p class="card-desc">Fails to recognize pins along open files, leading to lost exchange pieces on d4 and c3.</p>
+          <button class="btn-action-card" onclick="location.href='/sparring?mode=weakness_targeting&focus=absolute_pins'">Spar Against This Weakness →</button>
+        </article>
+
+        <article class="matrix-card weakness-card">
+          <div class="card-top">
+            <span class="category-badge">Opening</span>
+            <span class="metric-badge metric-bad">34% Score as Black</span>
+          </div>
+          <h3 class="card-headline">Sicilian Defense Najdorf Defense</h3>
+          <p class="card-desc">Struggles against the English Attack (f3, Be3, g4) with inaccurate pawn breaks on d5.</p>
+          <button class="btn-action-card" onclick="location.href='/sparring?mode=opening_drill&eco=B90'">Drill This Line →</button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Connect Account Modal -->
+  <div id="connect-modal" class="modal-overlay">
+    <div class="modal-dialog">
+      <h3 class="modal-title">Connect Chess Account</h3>
+      <p class="modal-subtitle">Import your game archives for instant AI analysis.</p>
+
+      <form onsubmit="handleConnectSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="platform-select">Platform</label>
+          <select id="platform-select" class="form-select">
+            <option value="chessdotcom">Chess.com</option>
+            <option value="lichess">Lichess</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="platform-username">Platform Username</label>
+          <input type="text" id="platform-username" class="form-input" placeholder="e.g. Hikaru" required />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeConnectModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Import Games</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function openConnectModal() {
+      document.getElementById('connect-modal').style.display = 'flex';
+    }
+    function closeConnectModal() {
+      document.getElementById('connect-modal').style.display = 'none';
+    }
+    function handleConnectSubmit(e) {
+      e.preventDefault();
+      alert('Mockup: Account connected! Importing games...');
+      closeConnectModal();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessBud — Sparring Session Setup (Mockup)</title>
+  <style>
+    :root {
+      --brand-primary: #7c3aed;
+      --brand-secondary: #4f46e5;
+      --brand-accent: #f59e0b;
+      --bg-base: #0f0f11;
+      --bg-surface: #18181b;
+      --bg-raised: #27272a;
+      --bg-overlay: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --border-subtle: #27272a;
+      --border-default: #3f3f46;
+      --border-strong: #52525b;
+      --color-success: #22c55e;
+      --color-info: #3b82f6;
+      --radius-sm: 0.25rem;
+      --radius-md: 0.5rem;
+      --radius-lg: 0.75rem;
+      --radius-xl: 1rem;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-nav {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--brand-primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+    }
+
+    .setup-container {
+      max-width: 680px;
+      width: 100%;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+    }
+
+    .page-title {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .page-subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin-top: 0.35rem;
+    }
+
+    .setup-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 2rem;
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .form-group {
+      margin-bottom: 1.75rem;
+    }
+
+    .label-with-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+
+    .form-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .tooltip-btn {
+      background: var(--bg-raised);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .tooltip-btn:hover {
+      background: var(--brand-primary);
+      color: #fff;
+      border-color: var(--brand-primary);
+    }
+
+    .tooltip-box {
+      background: rgba(124, 58, 237, 0.12);
+      border: 1px solid rgba(124, 58, 237, 0.35);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      font-size: 0.825rem;
+      color: #ddd6fe;
+      line-height: 1.5;
+      margin-bottom: 1rem;
+    }
+
+    .form-select, .form-input, .form-textarea {
+      width: 100%;
+      padding: 0.75rem 0.9rem;
+      background: var(--bg-raised);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+
+    .form-select:focus, .form-input:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+    }
+
+    /* Slider styling */
+    .slider-wrap {
+      margin-top: 0.75rem;
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--brand-primary);
+      height: 6px;
+      background: var(--bg-overlay);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .slider-ticks span.active {
+      color: var(--brand-primary);
+    }
+
+    /* Color picker radio */
+    .color-radio-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .color-card {
+      border: 1px solid var(--border-default);
+      background: var(--bg-raised);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: all 0.2s;
+    }
+
+    .color-card.active {
+      border-color: var(--brand-primary);
+      background: rgba(124, 58, 237, 0.1);
+    }
+
+    .color-indicator {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid var(--border-default);
+    }
+
+    .color-indicator.white { background: #fff; }
+    .color-indicator.black { background: #27272a; }
+
+    /* Checkbox toggle */
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      background: var(--bg-raised);
+      padding: 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .checkbox-row input {
+      margin-top: 0.2rem;
+      accent-color: var(--brand-primary);
+      width: 18px;
+      height: 18px;
+    }
+
+    .checkbox-text h4 {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .checkbox-text p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+    }
+
+    .btn-launch {
+      width: 100%;
+      padding: 0.9rem;
+      background: var(--brand-primary);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(124, 58, 237, 0.4);
+      transition: all 0.2s;
+      margin-top: 1rem;
+    }
+
+    .btn-launch:hover {
+      background: #6d28d9;
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+  <header class="top-nav">
+    <a href="/" class="brand-wrap">
+      <div class="brand-icon">♟</div>
+      <span>ChessBud</span>
+    </a>
+    <a href="/dashboard" style="color:var(--text-secondary); text-decoration:none; font-size:0.9rem;">← Back to Dashboard</a>
+  </header>
+
+  <main class="setup-container">
+    <div class="page-header">
+      <h1 class="page-title">Configure Sparring Partner</h1>
+      <p class="page-subtitle">Customize the Director's behavioral bias and difficulty targeting.</p>
+    </div>
+
+    <div class="setup-card">
+      <form onsubmit="handleLaunch(event)">
+        <!-- Sparring Mode -->
+        <div class="form-group">
+          <label class="form-label" for="spar-mode">Sparring Mode</label>
+          <select id="spar-mode" class="form-select" onchange="toggleOpeningSection()">
+            <option value="freeform">Freeform (Standard Adaptive)</option>
+            <option value="weakness_targeting" selected>Weakness Targeting (Drill Detected Vulnerabilities)</option>
+            <option value="strength_testing">Strength Testing (Probe Your Strongest Lines)</option>
+            <option value="opening_drill">Opening Drill (Memorize & Play Theory)</option>
+            <option value="opponent_informed">Opponent-Informed (Imitate a Specific Scouted Rival)</option>
+          </select>
+        </div>
+
+        <!-- Opening Picker (Conditional) -->
+        <div id="opening-section" class="form-group" style="display:none; background:var(--bg-raised); padding:1rem; border-radius:var(--radius-md); border:1px solid var(--border-default);">
+          <label class="form-label" for="opening-eco">Search Opening Line (ECO or Name)</label>
+          <input type="text" id="opening-eco" class="form-input" placeholder="e.g. B90 or Najdorf" style="margin-bottom:0.75rem;" />
+          <select class="form-select">
+            <option>B90 - Sicilian Defense: Najdorf Variation</option>
+            <option>C50 - Italian Game: Giuoco Piano</option>
+            <option>D37 - Queen's Gambit Declined</option>
+          </select>
+        </div>
+
+        <!-- Deliberate Practice Difficulty -->
+        <div class="form-group">
+          <div class="label-with-tip">
+            <label class="form-label">
+              Relative Difficulty: <strong id="diff-label" style="color:var(--brand-accent);">+50 ELO (Challenging)</strong>
+            </label>
+            <button type="button" class="tooltip-btn" onclick="toggleTooltip()">?</button>
+          </div>
+
+          <div id="diff-tooltip" class="tooltip-box" style="display:none;">
+            <strong>🎯 Deliberate Practice Zone:</strong> Setting engine difficulty +50 to +150 above your current rating keeps you at the edge of your comfort zone without inducing demoralizing blunders.
+          </div>
+
+          <div class="slider-wrap">
+            <input type="range" min="0" max="3" value="2" class="range-input" id="diff-slider" oninput="updateDiff(this.value)" />
+            <div class="slider-ticks">
+              <span>-100 (Comfortable)</span>
+              <span>Match (0)</span>
+              <span class="active">+50 (Targeted)</span>
+              <span>+150 (Master)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Color Selection -->
+        <div class="form-group">
+          <label class="form-label" style="margin-bottom:0.5rem; display:block;">Your Color</label>
+          <div class="color-radio-group">
+            <div class="color-card active" onclick="selectColor(this, 'white')">
+              <div class="color-indicator white"></div>
+              <div>
+                <strong style="font-size:0.9rem;">White</strong>
+                <p style="font-size:0.75rem; color:var(--text-secondary);">You move first</p>
+              </div>
+            </div>
+            <div class="color-card" onclick="selectColor(this, 'black')">
+              <div class="color-indicator black"></div>
+              <div>
+                <strong style="font-size:0.9rem;">Black</strong>
+                <p style="font-size:0.75rem; color:var(--text-secondary);">Engine moves first</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pre-Game Prompt -->
+        <div class="form-group">
+          <label class="form-label" for="pre-prompt">Pre-Game Director Brief (Optional)</label>
+          <textarea id="pre-prompt" rows="3" class="form-textarea" placeholder="e.g. 'Test my defense against queen sacrifices, and punish passive bishop retreats.'"></textarea>
+        </div>
+
+        <!-- Mid-Game Prompting -->
+        <div class="form-group">
+          <div class="checkbox-row">
+            <input type="checkbox" id="mid-game-toggle" checked />
+            <div class="checkbox-text">
+              <h4>Enable Mid-Game Steering</h4>
+              <p>Allows in-game coaching prompts and dynamic tactical redirection while playing.</p>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-launch">Launch Coached Sparring Session ⚔️</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const diffLabels = ['-100 ELO (Comfort)', 'Match (0 ELO)', '+50 ELO (Targeted)', '+150 ELO (Master)'];
+
+    function updateDiff(val) {
+      document.getElementById('diff-label').textContent = diffLabels[val];
+      const ticks = document.querySelectorAll('.slider-ticks span');
+      ticks.forEach((t, i) => t.classList.toggle('active', i == val));
+    }
+
+    function toggleTooltip() {
+      const el = document.getElementById('diff-tooltip');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function toggleOpeningSection() {
+      const mode = document.getElementById('spar-mode').value;
+      document.getElementById('opening-section').style.display = mode === 'opening_drill' ? 'block' : 'none';
+    }
+
+    function selectColor(el, color) {
+      document.querySelectorAll('.color-card').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function handleLaunch(e) {
+      e.preventDefault();
+      alert('Mockup: Launching sparring session with selected parameters!');
+    }
+  </script>
+</body>
+</html>

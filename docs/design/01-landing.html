@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessBud — Landing Page</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <style>
+    /* Import tokens — in implementation: @import './index.css' */
+    :root {
+      --brand-primary: #7c3aed; --brand-secondary: #4f46e5; --brand-accent: #f59e0b;
+      --bg-base: #0f0f11; --bg-surface: #18181b; --bg-raised: #27272a; --bg-overlay: #3f3f46;
+      --text-primary: #fafafa; --text-secondary: #a1a1aa; --text-muted: #52525b;
+      --border-subtle: #27272a; --border-default: #3f3f46;
+      --color-success: #22c55e; --color-danger: #ef4444;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem;
+      --shadow-glow-brand: 0 0 40px rgba(124,58,237,.3);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--font-sans); background: var(--bg-base); color: var(--text-primary); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: var(--brand-primary); text-decoration: none; }
+
+    /* ── NAV ─────────────────────────────────────────────────── */
+    .nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 60px;
+      background: rgba(15,15,17,.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .logo { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.1rem; color: var(--text-primary); }
+    .logo-icon { width: 32px; height: 32px; background: var(--brand-primary); border-radius: .5rem; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .nav-links { display: flex; align-items: center; gap: 1.5rem; }
+    .nav-links a { color: var(--text-secondary); font-size: .9rem; font-weight: 500; transition: color .2s; }
+    .nav-links a:hover { color: var(--text-primary); }
+    .nav-ctas { display: flex; gap: .75rem; }
+    .btn-nav-ghost { padding: .5rem 1rem; border-radius: .5rem; font-size: .875rem; font-weight: 600; color: var(--text-secondary); border: none; background: none; cursor: pointer; transition: all .2s; }
+    .btn-nav-ghost:hover { color: var(--text-primary); background: var(--bg-raised); }
+    .btn-nav-primary { padding: .5rem 1.25rem; border-radius: .5rem; font-size: .875rem; font-weight: 600; color: #fff; background: var(--brand-primary); border: none; cursor: pointer; transition: all .2s; box-shadow: 0 0 20px rgba(124,58,237,.35); }
+    .btn-nav-primary:hover { background: #6d28d9; transform: translateY(-1px); }
+
+    /* ── HERO ────────────────────────────────────────────────── */
+    .hero {
+      position: relative; overflow: hidden;
+      min-height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 4rem 2rem;
+    }
+    .hero-glow {
+      position: absolute; top: -20%; left: 50%; transform: translateX(-50%);
+      width: 600px; height: 600px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(124,58,237,.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .375rem .875rem; border-radius: 9999px;
+      background: rgba(124,58,237,.15); border: 1px solid rgba(124,58,237,.35);
+      color: #c4b5fd; font-size: .8rem; font-weight: 600; letter-spacing: .04em;
+      margin-bottom: 1.5rem;
+    }
+    .hero-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-primary); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .hero h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; margin-bottom: 1.5rem; max-width: 800px; }
+    .hero h1 em { font-style: normal; background: linear-gradient(135deg, #a78bfa, #7c3aed, #4f46e5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero-sub { font-size: 1.25rem; color: var(--text-secondary); max-width: 560px; margin-bottom: 2.5rem; line-height: 1.65; }
+    .hero-actions { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-bottom: 4rem; }
+    .btn-hero-primary {
+      padding: .875rem 2rem; border-radius: .625rem; font-size: 1rem; font-weight: 700;
+      color: #fff; background: var(--brand-primary); border: none; cursor: pointer;
+      box-shadow: 0 0 40px rgba(124,58,237,.45); transition: all .25s;
+    }
+    .btn-hero-primary:hover { background: #6d28d9; transform: translateY(-2px); box-shadow: 0 0 60px rgba(124,58,237,.6); }
+    .btn-hero-ghost {
+      padding: .875rem 2rem; border-radius: .625rem; font-size: 1rem; font-weight: 600;
+      color: var(--text-secondary); background: transparent; border: 1px solid var(--border-default); cursor: pointer; transition: all .25s;
+    }
+    .btn-hero-ghost:hover { color: var(--text-primary); border-color: var(--brand-primary); background: rgba(124,58,237,.08); }
+    .hero-trust { display: flex; align-items: center; gap: 2rem; color: var(--text-muted); font-size: .8rem; flex-wrap: wrap; justify-content: center; }
+    .hero-trust-item { display: flex; align-items: center; gap: .375rem; }
+    .hero-trust-item::before { content: '✓'; color: var(--color-success); font-weight: 700; }
+
+    /* ── BOARD PREVIEW ───────────────────────────────────────── */
+    .board-preview {
+      max-width: 1100px; margin: 0 auto 6rem; padding: 0 2rem;
+      display: grid; grid-template-columns: 1fr 320px; gap: 2rem; align-items: start;
+    }
+    .board-wrapper {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 1rem;
+      padding: 1.5rem; box-shadow: 0 0 60px rgba(124,58,237,.15);
+    }
+    .board-label { font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: .75rem; font-weight: 600; }
+    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); border-radius: .5rem; overflow: hidden; aspect-ratio: 1; }
+    .sq { display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 2.5vw, 2rem); }
+    .sq-l { background: #f0d9b5; }
+    .sq-d { background: #b58863; }
+    .piece-w { filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+    .piece-b { filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+    .sq.last-move-light { background: #cdd16f; }
+    .sq.last-move-dark  { background: #aaa23a; }
+    .sq.selected        { background: rgba(20,85,255,.4); }
+
+    .director-panel { display: flex; flex-direction: column; gap: 1rem; }
+    .director-card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: .75rem; padding: 1.25rem;
+    }
+    .director-header { display: flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .9rem; margin-bottom: .75rem; }
+    .director-icon { width: 28px; height: 28px; border-radius: .375rem; background: rgba(124,58,237,.2); display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+    .director-message { font-size: .875rem; color: var(--text-secondary); line-height: 1.6; }
+    .hint-chip {
+      display: inline-flex; align-items: center; gap: .375rem;
+      padding: .25rem .75rem; border-radius: 9999px;
+      background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.3);
+      color: #fcd34d; font-size: .75rem; font-weight: 600; margin-top: .75rem; cursor: pointer;
+    }
+    .move-history { display: flex; flex-direction: column; gap: .25rem; font-size: .8rem; font-family: monospace; }
+    .move-row { display: grid; grid-template-columns: 1.5rem 1fr 1fr; gap: .5rem; padding: .25rem .5rem; border-radius: .25rem; }
+    .move-row:nth-child(odd) { background: var(--bg-raised); }
+    .move-num { color: var(--text-muted); }
+    .move-cell { color: var(--text-secondary); }
+    .move-cell.current { color: var(--brand-primary); font-weight: 700; }
+
+    /* ── FEATURES ────────────────────────────────────────────── */
+    .features { max-width: 1100px; margin: 0 auto 6rem; padding: 0 2rem; }
+    .section-header { text-align: center; margin-bottom: 3rem; }
+    .section-eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-primary); margin-bottom: 1rem; }
+    .section-title { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 800; letter-spacing: -.02em; }
+    .section-sub { color: var(--text-secondary); font-size: 1.1rem; margin-top: .75rem; max-width: 500px; margin-left: auto; margin-right: auto; }
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+    .feature-card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 1rem;
+      padding: 1.75rem; transition: all .25s;
+    }
+    .feature-card:hover { border-color: var(--brand-primary); box-shadow: 0 0 24px rgba(124,58,237,.2); transform: translateY(-3px); }
+    .feature-icon { width: 44px; height: 44px; border-radius: .625rem; background: rgba(124,58,237,.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem; }
+    .feature-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
+    .feature-card p { font-size: .9rem; color: var(--text-secondary); line-height: 1.65; }
+
+    /* ── HOW IT WORKS ────────────────────────────────────────── */
+    .how-section { background: var(--bg-surface); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); padding: 5rem 2rem; margin-bottom: 5rem; }
+    .how-inner { max-width: 1000px; margin: 0 auto; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 2rem; margin-top: 3rem; position: relative; }
+    .step { text-align: center; }
+    .step-num { width: 48px; height: 48px; border-radius: 50%; background: var(--brand-primary); color: #fff; font-weight: 800; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; box-shadow: 0 0 20px rgba(124,58,237,.4); }
+    .step h3 { font-size: 1rem; font-weight: 700; margin-bottom: .5rem; }
+    .step p { font-size: .875rem; color: var(--text-secondary); line-height: 1.6; }
+
+    /* ── SOCIAL PROOF ────────────────────────────────────────── */
+    .testimonials { max-width: 1100px; margin: 0 auto 6rem; padding: 0 2rem; }
+    .testimonials-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+    .testimonial-card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 1rem; padding: 1.5rem;
+    }
+    .stars { color: #f59e0b; font-size: 1rem; margin-bottom: .75rem; letter-spacing: .1em; }
+    .testimonial-text { font-size: .9rem; color: var(--text-secondary); line-height: 1.65; margin-bottom: 1rem; font-style: italic; }
+    .testimonial-author { display: flex; align-items: center; gap: .75rem; }
+    .author-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--bg-raised); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+    .author-name { font-size: .875rem; font-weight: 600; }
+    .author-sub { font-size: .75rem; color: var(--text-muted); }
+
+    /* ── CTA BANNER ──────────────────────────────────────────── */
+    .cta-banner {
+      max-width: 900px; margin: 0 auto 6rem; padding: 0 2rem;
+    }
+    .cta-inner {
+      background: linear-gradient(135deg, rgba(124,58,237,.25), rgba(79,70,229,.15));
+      border: 1px solid rgba(124,58,237,.35); border-radius: 1.5rem;
+      padding: 4rem 3rem; text-align: center;
+      box-shadow: 0 0 60px rgba(124,58,237,.15);
+    }
+    .cta-inner h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 800; margin-bottom: 1rem; }
+    .cta-inner p { color: var(--text-secondary); margin-bottom: 2rem; max-width: 480px; margin-left: auto; margin-right: auto; }
+
+    /* ── FOOTER ──────────────────────────────────────────────── */
+    .footer { border-top: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    .footer-main { max-width: 1100px; margin: 0 auto; padding: 4rem 2rem 2rem; display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 3rem; }
+    .footer-brand { }
+    .footer-brand .logo { margin-bottom: 1rem; }
+    .footer-tagline { font-size: .875rem; color: var(--text-secondary); line-height: 1.65; max-width: 260px; margin-bottom: 1.5rem; }
+    .footer-socials { display: flex; gap: .75rem; }
+    .social-btn { width: 36px; height: 36px; border-radius: .5rem; background: var(--bg-raised); border: 1px solid var(--border-default); display: flex; align-items: center; justify-content: center; font-size: 1rem; transition: all .2s; cursor: pointer; }
+    .social-btn:hover { border-color: var(--brand-primary); background: rgba(124,58,237,.1); }
+    .footer-col h4 { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 1rem; }
+    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: .625rem; }
+    .footer-col ul li a { font-size: .875rem; color: var(--text-secondary); transition: color .2s; }
+    .footer-col ul li a:hover { color: var(--text-primary); }
+    .footer-bottom { max-width: 1100px; margin: 0 auto; padding: 1.5rem 2rem; border-top: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .footer-bottom-left { font-size: .8rem; color: var(--text-muted); }
+    .footer-bottom-right { display: flex; gap: 1.5rem; }
+    .footer-bottom-right a { font-size: .8rem; color: var(--text-muted); }
+    .footer-bottom-right a:hover { color: var(--text-secondary); }
+
+    /* ── COOKIE BANNER ───────────────────────────────────────── */
+    .cookie-banner {
+      position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+      width: min(700px, calc(100% - 3rem)); z-index: 1000;
+      background: var(--bg-surface); border: 1px solid var(--border-default);
+      border-radius: 1rem; padding: 1.25rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,.7);
+    }
+    .cookie-text { font-size: .875rem; color: var(--text-secondary); line-height: 1.5; flex: 1; }
+    .cookie-text a { color: var(--brand-primary); }
+    .cookie-actions { display: flex; gap: .75rem; flex-shrink: 0; }
+    .btn-cookie-decline { padding: .5rem 1rem; border-radius: .5rem; font-size: .8rem; font-weight: 600; color: var(--text-secondary); border: 1px solid var(--border-default); background: none; cursor: pointer; }
+    .btn-cookie-accept { padding: .5rem 1.25rem; border-radius: .5rem; font-size: .8rem; font-weight: 600; color: #fff; background: var(--brand-primary); border: none; cursor: pointer; }
+
+    @media (max-width: 768px) {
+      .board-preview { grid-template-columns: 1fr; }
+      .footer-main { grid-template-columns: 1fr 1fr; }
+      .nav-links { display: none; }
+      .cookie-banner { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── TOP NAV ─────────────────────────────────────────────── -->
+  <nav class="nav">
+    <a href="/" class="logo">
+      <span class="logo-icon">♟</span>
+      ChessBud
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it Works</a>
+      <a href="https://chessbud-api.azurewebsites.net/docs" target="_blank">API Docs</a>
+    </div>
+    <div class="nav-ctas">
+      <a href="/login" class="btn-nav-ghost">Sign In</a>
+      <a href="/register" class="btn-nav-primary">Get Started Free</a>
+    </div>
+  </nav>
+
+  <!-- ── HERO ──────────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-badge">✨ AI-Powered Chess Coaching</div>
+    <h1>Train smarter.<br><em>Beat your weaknesses.</em></h1>
+    <p class="hero-sub">
+      ChessBud analyses your Chess.com and Lichess games with AI to pinpoint your exact weaknesses,
+      then sparrs against you with an adaptive engine — coaching you to real improvement.
+    </p>
+    <div class="hero-actions">
+      <a href="/register" class="btn-hero-primary">Start Training Free →</a>
+      <a href="#features" class="btn-hero-ghost">See How It Works</a>
+    </div>
+    <div class="hero-trust">
+      <span class="hero-trust-item">No credit card required</span>
+      <span class="hero-trust-item">Connect Chess.com or Lichess</span>
+      <span class="hero-trust-item">AI analysis in seconds</span>
+    </div>
+  </section>
+
+  <!-- ── BOARD DEMO ─────────────────────────────────────────────── -->
+  <div class="board-preview">
+    <div class="board-wrapper">
+      <div class="board-label">Live Sparring Session — Weakness Targeting Mode</div>
+      <div class="chess-board" id="board"></div>
+    </div>
+
+    <div class="director-panel">
+      <div class="director-card">
+        <div class="director-header">
+          <div class="director-icon">🎬</div>
+          The Director
+        </div>
+        <p class="director-message">
+          You've been missing knight fork opportunities. I've placed a fork on f5 — did you see it?
+          Take your time and find the winning continuation.
+        </p>
+        <span class="hint-chip">💡 Request Tier-1 Hint</span>
+      </div>
+
+      <div class="director-card">
+        <div class="director-header">
+          <div class="director-icon">📋</div>
+          Move History
+        </div>
+        <div class="move-history">
+          <div class="move-row"><span class="move-num">1.</span><span class="move-cell">e4</span><span class="move-cell">e5</span></div>
+          <div class="move-row"><span class="move-num">2.</span><span class="move-cell">Nf3</span><span class="move-cell">Nc6</span></div>
+          <div class="move-row"><span class="move-num">3.</span><span class="move-cell">Bc4</span><span class="move-cell">Bc5</span></div>
+          <div class="move-row"><span class="move-num">4.</span><span class="move-cell">c3</span><span class="move-cell">Nf6</span></div>
+          <div class="move-row"><span class="move-num">5.</span><span class="move-cell">d4</span><span class="move-cell class='current'">Ng4</span></div>
+        </div>
+      </div>
+
+      <div class="director-card">
+        <div class="director-header">
+          <div class="director-icon">📊</div>
+          Session Focus
+        </div>
+        <p class="director-message" style="font-size:.8rem;">
+          <strong style="color:#c4b5fd">Weakness:</strong> Knight Fork Vision<br>
+          <strong style="color:#c4b5fd">Mode:</strong> Weakness Targeting<br>
+          <strong style="color:#c4b5fd">Difficulty:</strong> +50 ELO above your rating
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FEATURES ───────────────────────────────────────────────── -->
+  <section class="features" id="features">
+    <div class="section-header">
+      <div class="section-eyebrow">⚡ Features</div>
+      <h2 class="section-title">Everything you need to level up</h2>
+      <p class="section-sub">Built for chess players who want real, measurable improvement — not just more games.</p>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <h3>Deep Game Analysis</h3>
+        <p>Import all your Chess.com and Lichess games. Our AI identifies patterns across hundreds of games — not just individual blunders.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <h3>Weakness Targeting</h3>
+        <p>Stop guessing what to improve. ChessBud tells you exactly which tactical motifs and strategic patterns you consistently miss.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🤖</div>
+        <h3>AI Sparring Partner</h3>
+        <p>The Director — an AI coach — instructs Stockfish to play specifically against your weak areas and guide you to the right ideas.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔭</div>
+        <h3>Opponent Scouting</h3>
+        <p>Going into a tournament? Scout your opponents. Get a full report on their repertoire, strengths, weaknesses, and how to beat them.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📖</div>
+        <h3>Opening Drills</h3>
+        <p>Select any ECO opening line and drill it with a partner that knows the theory — and knows when you deviate.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💬</div>
+        <h3>Mid-Game Steering</h3>
+        <p>Whisper instructions to The Director mid-game: "Play sharp attacking lines" or "Test my endgame." The engine adjusts on the fly.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── HOW IT WORKS ─────────────────────────────────────────── -->
+  <section class="how-section" id="how-it-works">
+    <div class="how-inner">
+      <div class="section-header">
+        <div class="section-eyebrow">🛤 Process</div>
+        <h2 class="section-title">From games to improvement in 4 steps</h2>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>Connect Your Accounts</h3>
+          <p>Link your Chess.com and Lichess usernames. We import your full game history automatically.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>AI Analyses Your Games</h3>
+          <p>The AI scans every position for tactical motifs, strategic patterns, and compiles your strength/weakness matrix.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>Spar with The Director</h3>
+          <p>Pick a mode — Weakness Targeting, Opening Drill, or Opponent-Informed — and play a coached sparring session.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <h3>Watch Your Rating Climb</h3>
+          <p>Consistent targeted practice on your actual weaknesses is the fastest path to real improvement.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TESTIMONIALS ─────────────────────────────────────────── -->
+  <section class="testimonials">
+    <div class="section-header">
+      <div class="section-eyebrow">💬 Players</div>
+      <h2 class="section-title">What players are saying</h2>
+    </div>
+    <div class="testimonials-grid">
+      <div class="testimonial-card">
+        <div class="stars">★★★★★</div>
+        <p class="testimonial-text">"Went from 1450 to 1620 in 6 weeks. ChessBud showed me I was consistently missing knight forks — I drilled it and my tactics score exploded."</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">♞</div>
+          <div><div class="author-name">Alex M.</div><div class="author-sub">Chess.com 1620 • Rapid</div></div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="stars">★★★★★</div>
+        <p class="testimonial-text">"The opponent scouting feature is incredible. I prepared for my club rival with a full report and crushed him in our match."</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">♛</div>
+          <div><div class="author-name">Priya S.</div><div class="author-sub">Lichess 1840 • Club player</div></div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="stars">★★★★★</div>
+        <p class="testimonial-text">"I love that the sparring partner actually adjusts to what I struggle with. It's not just playing random moves — it's genuinely teaching me."</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">♜</div>
+          <div><div class="author-name">Tomás R.</div><div class="author-sub">Chess.com 1290 • Beginner</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CTA BANNER ───────────────────────────────────────────── -->
+  <section class="cta-banner">
+    <div class="cta-inner">
+      <h2>Ready to find your real weaknesses?</h2>
+      <p>Connect your games in 30 seconds and get your full strength/weakness analysis immediately — free, forever.</p>
+      <a href="/register" class="btn-hero-primary">Start Training Free →</a>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ────────────────────────────────────────────────── -->
+  <footer class="footer">
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a href="/" class="logo" style="margin-bottom:1rem;display:flex;">
+          <span class="logo-icon">♟</span>
+          ChessBud
+        </a>
+        <p class="footer-tagline">AI-powered chess coaching that turns your game history into a personalised improvement plan.</p>
+        <div class="footer-socials">
+          <a class="social-btn" href="https://github.com/ActualLearner/chessbud" target="_blank" title="GitHub">🐙</a>
+          <a class="social-btn" href="#" title="Twitter">𝕏</a>
+          <a class="social-btn" href="#" title="Discord">💬</a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="/register">Sign Up Free</a></li>
+          <li><a href="https://chessbud-api.azurewebsites.net/docs">API Docs</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="mailto:hello@chessbud.dev">Contact</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy">Privacy Policy</a></li>
+          <li><a href="/terms">Terms of Service</a></li>
+          <li><a href="/cookies">Cookie Policy</a></li>
+          <li><a href="/security">Security</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span class="footer-bottom-left">© 2026 ChessBud. All rights reserved.</span>
+      <div class="footer-bottom-right">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/cookies">Cookies</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ── COOKIE CONSENT BANNER ────────────────────────────────── -->
+  <div class="cookie-banner" id="cookie-banner">
+    <p class="cookie-text">
+      🍪 We use essential cookies to keep you logged in and optional analytics cookies to improve ChessBud.
+      No advertising cookies, ever. <a href="/cookies">Cookie Policy</a>
+    </p>
+    <div class="cookie-actions">
+      <button class="btn-cookie-decline" onclick="document.getElementById('cookie-banner').remove()">Essentials only</button>
+      <button class="btn-cookie-accept" onclick="document.getElementById('cookie-banner').remove()">Accept all</button>
+    </div>
+  </div>
+
+  <script>
+    // Render a static demo chess board (Ruy Lopez after 5 moves)
+    const position = [
+      ['♜','♞','♝','♛','♚','♝','·','♜'],
+      ['♟','♟','♟','♟','·','♟','♟','♟'],
+      ['·','·','·','·','·','♞','·','·'],
+      ['·','·','·','·','♟','·','·','·'],
+      ['·','·','♗','·','♙','·','·','·'],
+      ['·','·','♘','·','·','·','·','·'],
+      ['♙','♙','♙','♙','·','♙','♙','♙'],
+      ['♖','·','♗','♕','♔','·','♘','♖'],
+    ];
+    const board = document.getElementById('board');
+    position.forEach((row, r) => {
+      row.forEach((piece, c) => {
+        const sq = document.createElement('div');
+        const isLight = (r + c) % 2 === 0;
+        sq.className = `sq ${isLight ? 'sq-l' : 'sq-d'}`;
+        if (piece !== '·') sq.textContent = piece;
+        board.appendChild(sq);
+      });
+    });
+  </script>
+</body>
+</html>
