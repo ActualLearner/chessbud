@@ -2,7 +2,8 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "./schema";
 import { useAuthStore } from "../stores/auth";
 
-export const api = createClient<paths>({ baseUrl: "" });
+const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+export const api = createClient<paths>({ baseUrl });
 
 const authMiddleware: Middleware = {
   onRequest({ request }) {
