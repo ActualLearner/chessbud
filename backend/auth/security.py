@@ -1,19 +1,21 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import bcrypt
 from backend.core.config import settings
 from jose import jwt
-from passlib.context import CryptContext  # type: ignore[import-untyped]
-
-pwd_context: Any = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return bool(pwd_context.verify(plain_password, hashed_password))
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+    except Exception:
+        return False
 
 
 def get_password_hash(password: str) -> str:
-    return str(pwd_context.hash(password))
+    salt = bcrypt.gensalt()
+    return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
 
 
 def create_access_token(subject: str | object, expires_delta: timedelta | None = None) -> str:

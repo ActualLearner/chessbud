@@ -8,12 +8,17 @@ from backend.sparring.router import ws_router as sparring_ws_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware  # type: ignore[import-untyped]
 
 app = FastAPI(
     title="ChessBud API",
     version="0.1.0",
     openapi_url="/openapi.json",
 )
+
+# Trust X-Forwarded-Proto from Azure App Service reverse proxy
+# so request.url_for() generates https:// OAuth callback URLs
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")  # type: ignore[arg-type]
 
 app.add_middleware(
     CORSMiddleware,
