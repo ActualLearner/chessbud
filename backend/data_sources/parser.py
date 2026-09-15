@@ -32,6 +32,21 @@ def parse_game_pgn(
 
     opening_eco = game.headers.get("ECO") or None
     opening_name = game.headers.get("Opening") or None
+
+    if not opening_name and game.headers.get("ECOUrl"):
+        url = str(game.headers.get("ECOUrl"))
+        parts = url.rstrip("/").split("/")
+        if parts:
+            import re
+            slug = parts[-1].replace("-", " ")
+            slug = re.sub(r"\s+\d+\.{1,3}.*$", "", slug).strip()
+            if slug:
+                opening_name = slug
+
+    if not opening_name and opening_eco:
+        from backend.core.openings import get_opening_name_from_eco
+        opening_name = get_opening_name_from_eco(opening_eco)
+
     result = str(game.headers.get("Result", "*"))
 
     if not played_at:

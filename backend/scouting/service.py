@@ -24,6 +24,7 @@ from backend.scouting.models import (
     ScoutingReport,
     WeaknessItem,
 )
+from backend.core.openings import resolve_opening_label
 from sqlmodel import Session, select
 
 
@@ -45,7 +46,7 @@ def compute_repertoire(games: list[ParsedGameData]) -> RepertoireData:
 
     for g in games:
         eco = g.opening_eco or "A00"
-        name = g.opening_name or "Unknown Opening"
+        name = resolve_opening_label(g.opening_name, g.opening_eco)
         key = f"{eco}:{name}"
         is_win = game_is_win(g.result, g.player_color)
 
@@ -84,7 +85,7 @@ def compute_scouted_weaknesses(games: list[ParsedGameData]) -> list[WeaknessItem
     loss_openings: dict[str, dict[str, int]] = defaultdict(lambda: {"losses": 0, "total": 0})
 
     for g in games:
-        op = g.opening_name or g.opening_eco or "General Opening"
+        op = resolve_opening_label(g.opening_name, g.opening_eco)
         loss_openings[op]["total"] += 1
         if game_is_loss(g.result, g.player_color):
             loss_openings[op]["losses"] += 1

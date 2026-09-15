@@ -146,8 +146,10 @@ def compute_insights(
     total_positions_with_pin = 0
     total_knight_fork_opportunities = 0
 
+    from backend.core.openings import resolve_opening_label
+
     for g in games:
-        op_key = g.opening_name or g.opening_eco or "General Opening"
+        op_key = resolve_opening_label(g.opening_name, g.opening_eco)
         full_key = f"{op_key} ({g.player_color.value.capitalize()})"
         opening_stats[full_key]["total"] += 1
 

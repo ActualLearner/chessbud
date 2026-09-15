@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { Zap, ShieldAlert, Sparkles, Filter, Loader2, ArrowRight } from "lucide-react";
+import { formatOpeningText } from "../utils/openings";
 
 type DataSourcePublic = components["schemas"]["DataSourcePublic"];
 
@@ -227,12 +228,12 @@ export function InsightsView({ sources }: InsightsViewProps) {
                     >
                       <div className="flex items-center justify-between gap-2 card-header">
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 category-badge">
-                          {item.category}
+                          {item.category === "openings" ? "Opening Repertoire" : item.category.replace("_", " ")}
                         </span>
                         <span className="text-[11px] font-mono text-emerald-300/80 metric">{item.metric}</span>
                       </div>
-                      <h4 className="text-sm font-semibold text-slate-100">{item.title}</h4>
-                      <p className="text-xs text-slate-300 leading-relaxed description">{item.description}</p>
+                      <h4 className="text-sm font-semibold text-slate-100">{formatOpeningText(item.title)}</h4>
+                      <p className="text-xs text-slate-300 leading-relaxed description">{formatOpeningText(item.description)}</p>
                       <button
                         type="button"
                         className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm disabled:opacity-50 transition btn-action btn-strength"
@@ -270,12 +271,12 @@ export function InsightsView({ sources }: InsightsViewProps) {
                     >
                       <div className="flex items-center justify-between gap-2 card-header">
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/25 category-badge">
-                          {item.category}
+                          {item.category === "openings" ? "Opening Repertoire" : item.category.replace("_", " ")}
                         </span>
                         <span className="text-[11px] font-mono text-rose-300/80 metric">{item.metric}</span>
                       </div>
-                      <h4 className="text-sm font-semibold text-slate-100">{item.title}</h4>
-                      <p className="text-xs text-slate-300 leading-relaxed description">{item.description}</p>
+                      <h4 className="text-sm font-semibold text-slate-100">{formatOpeningText(item.title)}</h4>
+                      <p className="text-xs text-slate-300 leading-relaxed description">{formatOpeningText(item.description)}</p>
                       <button
                         type="button"
                         className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-sm disabled:opacity-50 transition btn-action btn-weakness"
