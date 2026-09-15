@@ -13,6 +13,7 @@ dist/
 .vite/
 *.tsbuildinfo
 frontend/src/api/schema.d.ts
+.vercel/
 
 # Env
 .env
