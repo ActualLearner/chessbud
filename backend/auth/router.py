@@ -1,3 +1,5 @@
+import secrets
+import time
 from typing import Annotated, Any, cast
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
@@ -7,9 +9,10 @@ from backend.core.config import settings
 from backend.core.database import get_session
 from backend.players.models import OAuthAccount, Player, PlayerPublic
 from fastapi import APIRouter, Depends, HTTPException, status
+from jose import jwt
 from sqlmodel import Session, select
 from starlette.requests import Request
-from starlette.responses import RedirectResponse
+from starlette.responses import RedirectResponse, Response
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -86,22 +89,81 @@ async def oauth_login(provider: str, request: Request) -> RedirectResponse:
     client: Any = oauth.create_client(provider)
     if not client:
         raise HTTPException(status_code=404, detail="Provider not found")
-    redirect_uri = request.url_for("oauth_callback", provider=provider)
-    res: RedirectResponse = await client.authorize_redirect(request, str(redirect_uri))
+    redirect_uri = str(request.url_for("oauth_callback", provider=provider))
+    if ("azurewebsites.net" in redirect_uri or request.headers.get("x-forwarded-proto") == "https") and redirect_uri.startswith("http://"):
+        redirect_uri = redirect_uri.replace("http://", "https://", 1)
+    nonce = secrets.token_urlsafe(16)
+    state_payload = {
+        "provider": provider,
+        "nonce": nonce,
+        "exp": int(time.time()) + 600,
+    }
+    signed_state = jwt.encode(state_payload, settings.jwt_secret, algorithm="HS256")
+    res: RedirectResponse = await client.authorize_redirect(
+        request, redirect_uri, state=signed_state, nonce=nonce
+    )
     return res
 
 
 @router.get("/oauth/{provider}/callback", response_model=AuthResponse)
 async def oauth_callback(
     provider: str, request: Request, session: Annotated[Session, Depends(get_session)]
-) -> AuthResponse:
+) -> Response | AuthResponse:
     client: Any = oauth.create_client(provider)
     if not client:
         raise HTTPException(status_code=404, detail="Provider not found")
 
+    code = request.query_params.get("code")
+    state_param = request.query_params.get("state")
+    if request.query_params.get("error"):
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept:
+            return RedirectResponse(
+                url=f"{settings.frontend_url}/login?error=cancelled",
+                status_code=status.HTTP_302_FOUND,
+            )
+        raise HTTPException(
+            status_code=400,
+            detail=request.query_params.get("error_description", "OAuth error"),
+        )
+
+    if not code:
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept:
+            return RedirectResponse(
+                url=f"{settings.frontend_url}/login?error=missing_code",
+                status_code=status.HTTP_302_FOUND,
+            )
+        raise HTTPException(status_code=400, detail="Invalid OAuth state or token")
+
+    # If the session cookie was dropped across domains, recover state from signed JWT
+    if state_param:
+        session_key = f"_state_{provider}_{state_param}"
+        if not request.session.get(session_key):
+            try:
+                decoded = jwt.decode(state_param, settings.jwt_secret, algorithms=["HS256"])
+                if decoded.get("provider") == provider:
+                    redirect_uri = str(request.url_for("oauth_callback", provider=provider))
+                    if ("azurewebsites.net" in redirect_uri or request.headers.get("x-forwarded-proto") == "https") and redirect_uri.startswith("http://"):
+                        redirect_uri = redirect_uri.replace("http://", "https://", 1)
+                    request.session[session_key] = {
+                        "data": {
+                            "redirect_uri": redirect_uri,
+                            "nonce": decoded.get("nonce"),
+                        }
+                    }
+            except Exception:
+                pass
+
     try:
         token = await client.authorize_access_token(request)
     except OAuthError:
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept:
+            return RedirectResponse(
+                url=f"{settings.frontend_url}/login?error=invalid_oauth_state",
+                status_code=status.HTTP_302_FOUND,
+            )
         raise HTTPException(status_code=400, detail="Invalid OAuth state or token") from None
 
     email: str | None = None
@@ -155,6 +217,14 @@ async def oauth_callback(
         session.commit()
 
     access_token = create_access_token(subject=player.id)
+
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept:
+        redirect_target = (
+            f"{settings.frontend_url}/login?token={access_token}&email={player.email}&id={player.id}"
+        )
+        return RedirectResponse(url=redirect_target, status_code=status.HTTP_302_FOUND)
+
     return AuthResponse(
         access_token=access_token,
         player=PlayerPublic(

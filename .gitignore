@@ -11,6 +11,7 @@ __pycache__/
 node_modules/
 dist/
 .vite/
+*.tsbuildinfo
 frontend/src/api/schema.d.ts
 
 # Env
@@ -25,3 +26,7 @@ frontend/src/api/schema.d.ts
 
 # Binaries
 bin/
+
+# Supabase
+supabase/.temp/
+

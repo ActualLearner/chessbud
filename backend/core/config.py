@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     stockfish_path: str = ""
     maia_weights_path: str = ""
+    frontend_url: str = "https://frontend-rho-murex-z4hqiuzy40.vercel.app"
 
 
 settings = Settings()

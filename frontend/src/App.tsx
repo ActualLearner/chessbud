@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { Landing } from "./pages/Landing";
 import { Dashboard } from "./pages/Dashboard";
 import { SparringSetup } from "./pages/SparringSetup";
 import { SparringSessionPage } from "./pages/SparringSessionPage";
@@ -10,6 +11,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 function App() {
   return (
     <Routes>
+      <Route path="/landing" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
