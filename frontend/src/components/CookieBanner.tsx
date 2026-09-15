@@ -27,14 +27,14 @@ export function CookieBanner() {
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          onClick={() => handleConsent("essential")}
+          onClick={() => { handleConsent("essential"); }}
         >
           Essential Only
         </button>
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          onClick={() => handleConsent("all")}
+          onClick={() => { handleConsent("all"); }}
         >
           Accept
         </button>

@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
 import { Landing } from "./pages/Landing";
@@ -20,6 +20,7 @@ function App() {
         <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
         <Route path="/scouting" element={<Scouting />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

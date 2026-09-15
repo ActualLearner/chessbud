@@ -2,237 +2,118 @@ import { Link } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { CookieBanner } from "../components/CookieBanner";
+import { Swords, Search, Sparkles, Shield, ArrowRight } from "lucide-react";
 
 export function Landing() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-500/30 selection:text-amber-200">
       <Navbar />
 
-      <main style={{ flex: 1 }}>
-        {/* Hero */}
-        <section
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            padding: "5rem 2rem 4rem",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              top: "-150px",
-              left: "50%",
-              transform: "translateX(-50%)",
-              width: "600px",
-              height: "400px",
-              borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(124, 58, 237, 0.25) 0%, transparent 70%)",
-              pointerEvents: "none",
-            }}
-          />
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="relative overflow-hidden pt-20 pb-24 md:pt-28 md:pb-32 px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
+          {/* Ambient Glow */}
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] rounded-full bg-amber-500/10 blur-[120px] pointer-events-none" />
 
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.35rem 0.85rem",
-              borderRadius: "var(--radius-full)",
-              background: "rgba(124, 58, 237, 0.15)",
-              border: "1px solid rgba(124, 58, 237, 0.35)",
-              color: "#c4b5fd",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-              marginBottom: "1.5rem",
-            }}
-          >
-            ✨ AI-Powered Chess Coaching
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold mb-6 shadow-sm">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI-Powered Deliberate Chess Sparring</span>
           </div>
 
-          <h1
-            style={{
-              fontSize: "clamp(2.5rem, 5vw, 4rem)",
-              fontWeight: 800,
-              lineHeight: 1.15,
-              letterSpacing: "-0.03em",
-              maxWidth: "800px",
-              marginBottom: "1.5rem",
-            }}
-          >
+          <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight max-w-4xl leading-[1.1] mb-6">
             Train smarter.
             <br />
-            <span
-              style={{
-                background: "linear-gradient(135deg, #a78bfa, #7c3aed, #4f46e5)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >
-              Beat your real weaknesses.
+            <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600 bg-clip-text text-transparent">
+              Conquer your real blind spots.
             </span>
           </h1>
 
-          <p
-            style={{
-              fontSize: "1.2rem",
-              color: "var(--text-secondary)",
-              maxWidth: "600px",
-              lineHeight: 1.6,
-              marginBottom: "2.5rem",
-            }}
-          >
-            ChessBud connects with your Chess.com &amp; Lichess game history to pinpoint the tactical motifs
-            and strategic blind spots you consistently miss — then coaches you against them.
+          <p className="text-sm sm:text-base md:text-lg text-slate-400 max-w-2xl leading-relaxed mb-10">
+            ChessBud connects directly to your Chess.com and Lichess accounts, synthesizes your tactical weaknesses,
+            and directs a dynamic Stockfish sparring engine configured specifically to target them.
           </p>
 
-          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", justifyContent: "center", marginBottom: "3rem" }}>
-            <Link to="/register" className="btn btn-primary" style={{ padding: "0.85rem 2rem", fontSize: "1.05rem" }}>
-              Start Training Free →
+          <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+            <Link
+              to="/register"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-xl shadow-amber-500/25 transition-all group"
+            >
+              <span>Start Free Sparring</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <Link to="/login" className="btn btn-secondary" style={{ padding: "0.85rem 2rem", fontSize: "1.05rem" }}>
-              Sign In
+            <Link
+              to="/login"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-200 font-semibold text-sm transition-all"
+            >
+              <span>Sign In to Account</span>
             </Link>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              gap: "2rem",
-              color: "var(--text-muted)",
-              fontSize: "0.85rem",
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            <span>✓ No credit card required</span>
-            <span>✓ Connect Chess.com or Lichess</span>
-            <span>✓ Stockfish-powered sparring</span>
+          {/* Metrics Teaser */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl w-full mt-16 pt-12 border-t border-slate-800/80">
+            <div className="p-4 rounded-2xl border border-slate-800/60 bg-slate-900/40">
+              <div className="text-2xl font-extrabold text-amber-400 font-mono">4-Tier</div>
+              <div className="text-xs text-slate-400 mt-1">Progressive Coaching</div>
+            </div>
+            <div className="p-4 rounded-2xl border border-slate-800/60 bg-slate-900/40">
+              <div className="text-2xl font-extrabold text-slate-100 font-mono">Real-time</div>
+              <div className="text-xs text-slate-400 mt-1">Mid-Game Prompting</div>
+            </div>
+            <div className="p-4 rounded-2xl border border-slate-800/60 bg-slate-900/40">
+              <div className="text-2xl font-extrabold text-emerald-400 font-mono">100%</div>
+              <div className="text-xs text-slate-400 mt-1">Personalized Insights</div>
+            </div>
+            <div className="p-4 rounded-2xl border border-slate-800/60 bg-slate-900/40">
+              <div className="text-2xl font-extrabold text-amber-400 font-mono">Targeted</div>
+              <div className="text-xs text-slate-400 mt-1">Opponent Scouting</div>
+            </div>
           </div>
         </section>
 
-        {/* Features Grid */}
-        <section style={{ maxWidth: "1100px", margin: "0 auto 5rem", padding: "0 2rem" }}>
-          <div style={{ textAlign: "center", marginBottom: "3rem" }}>
-            <span style={{ fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", color: "var(--brand-primary)", letterSpacing: "0.1em" }}>
-              Deliberate Practice
-            </span>
-            <h2 style={{ fontSize: "2.25rem", fontWeight: 800, marginTop: "0.5rem" }}>
-              Engineered for measurable rating gains
+        {/* Feature Grid */}
+        <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-800/80">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
+              Everything you need for deliberate practice
             </h2>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>🎯</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>Weakness Targeting</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Stop playing random games. ChessBud parses your games for recurring tactical errors (hanging pieces, absolute pins, missed forks) so you know exactly what to drill.
-              </p>
-            </div>
-
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>🎬</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>The AI Director</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Our adaptive Director subtly steers Stockfish to test your exact weak areas while keeping difficulty within your Deliberate Practice zone (+50 ELO).
-              </p>
-            </div>
-
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>🔭</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>Opponent Scouting</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Preparing for a tournament or club match? Input your opponent's handle to get their full opening repertoire, win-rate breakdown, and an AI battle plan.
-              </p>
-            </div>
-
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>📖</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>Opening Drills</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Select any ECO line (Najdorf, Italian, Queen's Gambit) and practice theory against a partner that knows when you deviate from master lines.
-              </p>
-            </div>
-
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>💬</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>Mid-Game Steering</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Steer your sparring partner on the fly: type "Play aggressive pawn storm" and watch the engine smoothly transition its positional bias over 4 moves.
-              </p>
-            </div>
-
-            <div className="section-card">
-              <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>💡</div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "0.5rem" }}>Progressive 3-Tier Hints</h3>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.6 }}>
-                Get nudged without spoiling the tactic. Tier 1 gives a directional clue, Tier 2 highlights candidate pieces, and Tier 3 confirms the exact move.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 4-Step How It Works */}
-        <section style={{ background: "var(--bg-surface)", borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)", padding: "4.5rem 2rem" }}>
-          <div style={{ maxWidth: "1000px", margin: "0 auto", textAlign: "center" }}>
-            <h2 style={{ fontSize: "2rem", fontWeight: 800, marginBottom: "3rem" }}>
-              How ChessBud Works
-            </h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "2rem" }}>
-              <div>
-                <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--brand-primary)", color: "#fff", fontWeight: 800, fontSize: "1.2rem", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1rem" }}>
-                  1
-                </div>
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "0.5rem" }}>Connect Accounts</h3>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-                  Link your Chess.com and Lichess handles. Games import automatically.
-                </p>
-              </div>
-              <div>
-                <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--brand-primary)", color: "#fff", fontWeight: 800, fontSize: "1.2rem", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1rem" }}>
-                  2
-                </div>
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "0.5rem" }}>AI Finds Weaknesses</h3>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-                  Our models scan positions for tactical motifs and compile your profile.
-                </p>
-              </div>
-              <div>
-                <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--brand-primary)", color: "#fff", fontWeight: 800, fontSize: "1.2rem", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1rem" }}>
-                  3
-                </div>
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "0.5rem" }}>Spar Targeted Lines</h3>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-                  Launch sessions calibrated to test your exact weak tactical patterns.
-                </p>
-              </div>
-              <div>
-                <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "var(--brand-primary)", color: "#fff", fontWeight: 800, fontSize: "1.2rem", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1rem" }}>
-                  4
-                </div>
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: "0.5rem" }}>Climb Your Rating</h3>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-                  Eliminate recurring blunders and convert positional opportunities reliably.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Banner */}
-        <section style={{ maxWidth: "800px", margin: "5rem auto", padding: "0 2rem", textAlign: "center" }}>
-          <div style={{ background: "linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(79, 70, 229, 0.1))", border: "1px solid rgba(124, 58, 237, 0.35)", borderRadius: "var(--radius-xl)", padding: "3rem 2rem" }}>
-            <h2 style={{ fontSize: "2rem", fontWeight: 800, marginBottom: "1rem" }}>Ready to find your blind spots?</h2>
-            <p style={{ color: "var(--text-secondary)", marginBottom: "2rem" }}>
-              Join chess players training with deliberate practice today.
+            <p className="text-xs sm:text-sm text-slate-400 mt-2">
+              Built on cognitive science and deliberate practice zone rating adjustments.
             </p>
-            <Link to="/register" className="btn btn-primary" style={{ padding: "0.85rem 2.5rem", fontSize: "1.05rem" }}>
-              Create Free Account →
-            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-8 space-y-4 hover:border-amber-500/30 transition-colors">
+              <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 w-fit">
+                <Swords className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-100">AI Director Sparring</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Spar against a Stockfish engine tuned to your rating with deliberate difficulty biases (+50 to +150 elo)
+                and real-time steering commands.
+              </p>
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-8 space-y-4 hover:border-amber-500/30 transition-colors">
+              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 w-fit">
+                <Search className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-100">Opponent Scouting</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Prep for upcoming league or tournament rivals. ChessBud analyzes their repertoire, discovers structural weaknesses,
+                and crafts sparring simulations.
+              </p>
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-8 space-y-4 hover:border-amber-500/30 transition-colors">
+              <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 w-fit">
+                <Shield className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-100">4-Tier Hint System</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Receive progressive coaching: from overarching tactical principles to positional nudges, situational explanations,
+                and finally concrete engine moves.
+              </p>
+            </div>
           </div>
         </section>
       </main>
