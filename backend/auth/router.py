@@ -189,32 +189,43 @@ async def oauth_callback(
     if not email:
         raise HTTPException(status_code=400, detail="Email not provided by OAuth provider")
 
-    # Check if oauth account exists
-    oauth_acc = session.exec(
-        select(OAuthAccount)
-        .where(OAuthAccount.provider == provider)
-        .where(OAuthAccount.provider_user_id == provider_user_id)
-    ).first()
+    try:
+        # Check if oauth account exists
+        oauth_acc = session.exec(
+            select(OAuthAccount)
+            .where(OAuthAccount.provider == provider)
+            .where(OAuthAccount.provider_user_id == provider_user_id)
+        ).first()
 
-    if oauth_acc:
-        player = session.get(Player, oauth_acc.player_id)
-        if not player:
-            raise HTTPException(status_code=500, detail="Player data missing")
-    else:
-        # Check if player exists by email
-        player = session.exec(select(Player).where(Player.email == email)).first()
-        if not player:
-            player = Player(email=email)
-            session.add(player)
+        if oauth_acc:
+            player = session.get(Player, oauth_acc.player_id)
+            if not player:
+                raise HTTPException(status_code=500, detail="Player data missing")
+        else:
+            # Check if player exists by email
+            player = session.exec(select(Player).where(Player.email == email)).first()
+            if not player:
+                player = Player(email=email)
+                session.add(player)
+                session.commit()
+                session.refresh(player)
+
+            # Link account
+            oauth_acc = OAuthAccount(
+                player_id=player.id, provider=provider, provider_user_id=provider_user_id
+            )
+            session.add(oauth_acc)
             session.commit()
-            session.refresh(player)
-
-        # Link account
-        oauth_acc = OAuthAccount(
-            player_id=player.id, provider=provider, provider_user_id=provider_user_id
-        )
-        session.add(oauth_acc)
-        session.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept:
+            return RedirectResponse(
+                url=f"{settings.frontend_url}/login?error=server_error",
+                status_code=status.HTTP_302_FOUND,
+            )
+        raise HTTPException(status_code=500, detail="Internal server error during sign-in") from None
 
     access_token = create_access_token(subject=player.id)
 

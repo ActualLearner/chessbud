@@ -1,5 +1,9 @@
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+
 from backend.auth.router import router as auth_router
 from backend.core.config import settings
+from backend.core.database import init_db
 from backend.data_sources.router import router as profile_router
 from backend.insights.router import router as insights_router
 from backend.scouting.router import router as scouting_router
@@ -10,10 +14,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware  # type: ignore[import-untyped]
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    # Ensure all tables exist on every startup (idempotent create_all).
+    # This covers fresh deployments where migrations haven't been run manually.
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="ChessBud API",
     version="0.1.0",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 # Trust X-Forwarded-Proto from Azure App Service reverse proxy
