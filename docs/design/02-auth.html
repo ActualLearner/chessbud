@@ -1,356 +1,75 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChessBud — Authentication Pages (Mockup)</title>
-  <style>
-    :root {
-      --brand-primary: #7c3aed;
-      --brand-secondary: #4f46e5;
-      --brand-accent: #f59e0b;
-      --bg-base: #0f0f11;
-      --bg-surface: #18181b;
-      --bg-raised: #27272a;
-      --bg-overlay: #3f3f46;
-      --text-primary: #fafafa;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
-      --border-subtle: #27272a;
-      --border-default: #3f3f46;
-      --border-strong: #52525b;
-      --color-danger: #ef4444;
-      --color-success: #22c55e;
-      --radius-md: 0.5rem;
-      --radius-lg: 0.75rem;
-      --radius-xl: 1rem;
-      --shadow-glow: 0 0 35px rgba(124, 58, 237, 0.25);
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg-base);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 1rem;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 440px;
-    }
-
-    .brand-header {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-
-    .brand-logo {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      text-decoration: none;
-      margin-bottom: 0.5rem;
-    }
-
-    .logo-badge {
-      width: 38px;
-      height: 38px;
-      background: var(--brand-primary);
-      border-radius: var(--radius-md);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
-    }
-
-    .brand-tagline {
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-    }
-
-    .auth-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      padding: 2.25rem 2rem;
-      box-shadow: var(--shadow-glow);
-    }
-
-    .tab-switch {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--bg-raised);
-      padding: 4px;
-      border-radius: var(--radius-md);
-      margin-bottom: 1.75rem;
-      border: 1px solid var(--border-subtle);
-    }
-
-    .tab-btn {
-      padding: 0.6rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      border-radius: calc(var(--radius-md) - 2px);
-      transition: all 0.2s;
-    }
-
-    .tab-btn.active {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    }
-
-    .oauth-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .btn-oauth {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      width: 100%;
-      padding: 0.75rem 1rem;
-      background: var(--bg-raised);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      color: var(--text-primary);
-      font-size: 0.9rem;
-      font-weight: 500;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-
-    .btn-oauth:hover {
-      background: var(--bg-overlay);
-      border-color: var(--border-strong);
-      transform: translateY(-1px);
-    }
-
-    .oauth-icon {
-      width: 20px;
-      height: 20px;
-    }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      margin: 1.5rem 0;
-      color: var(--text-muted);
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    .divider::before, .divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border-subtle);
-    }
-
-    .divider span {
-      padding: 0 0.75rem;
-    }
-
-    .form-group {
-      margin-bottom: 1.25rem;
-    }
-
-    .form-label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin-bottom: 0.4rem;
-    }
-
-    .form-input {
-      width: 100%;
-      padding: 0.75rem 0.9rem;
-      background: var(--bg-raised);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      transition: all 0.2s;
-    }
-
-    .form-input:focus {
-      outline: none;
-      border-color: var(--brand-primary);
-      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
-    }
-
-    .error-banner {
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-      padding: 0.75rem 1rem;
-      border-radius: var(--radius-md);
-      font-size: 0.85rem;
-      margin-bottom: 1.25rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-submit {
-      width: 100%;
-      padding: 0.85rem;
-      background: var(--brand-primary);
-      color: #fff;
-      border: none;
-      border-radius: var(--radius-md);
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
-      margin-top: 0.5rem;
-    }
-
-    .btn-submit:hover {
-      background: #6d28d9;
-      transform: translateY(-1px);
-    }
-
-    .auth-footer {
-      text-align: center;
-      margin-top: 1.75rem;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
-
-    .auth-footer a {
-      color: var(--brand-primary);
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .auth-footer a:hover {
-      text-decoration: underline;
-    }
-
-    .legal-note {
-      text-align: center;
-      margin-top: 2rem;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign up — ChessBud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<style>
+  .auth-wrap {
+    min-height: calc(100vh - 56px);
+    display: grid; place-items: center; padding: 48px 24px;
+  }
+  .auth-card { width: 100%; max-width: 420px; }
+  .auth-card .brand { justify-content: center; margin-bottom: 20px; }
+  .divider { display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: 12px; margin: 16px 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .oauth-btn { width: 100%; justify-content: center; }
+  .auth-tabs { display: flex; margin-bottom: 20px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 4px; }
+  .auth-tabs a {
+    flex: 1; text-align: center; padding: 8px; border-radius: var(--r-xs);
+    font-weight: 600; font-size: 13.5px; color: var(--text-muted);
+  }
+  .auth-tabs a:hover { text-decoration: none; color: var(--text); }
+  .auth-tabs a.on { background: var(--surface-3); color: var(--text); }
+</style>
 </head>
 <body>
-  <div class="container">
-    <div class="brand-header">
-      <a href="/" class="brand-logo">
-        <span class="logo-badge">♟</span>
-        ChessBud
-      </a>
-      <p class="brand-tagline">Personalized AI sparring & weakness targeting</p>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="01-landing.html"><span class="mark">♞</span>ChessBud</a>
+      <nav class="topnav"></nav>
+      <span class="faint">New here? <a href="02-auth.html">Sign up free</a></span>
     </div>
+  </header>
 
-    <div class="auth-card">
-      <div class="tab-switch">
-        <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
-        <button class="tab-btn" onclick="switchTab('register')">Create Account</button>
-      </div>
+  <div class="auth-wrap">
+    <main class="auth-card stack">
+      <a class="brand" href="01-landing.html"><span class="mark">♞</span>ChessBud</a>
 
-      <!-- OAuth Providers -->
-      <div class="oauth-group">
-        <a href="https://chessbud-api.azurewebsites.net/api/auth/oauth/google" class="btn-oauth">
-          <svg class="oauth-icon" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-          </svg>
-          Continue with Google
-        </a>
-        <a href="https://chessbud-api.azurewebsites.net/api/auth/oauth/github" class="btn-oauth">
-          <svg class="oauth-icon" viewBox="0 0 24 24" fill="#fafafa">
-            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-          </svg>
-          Continue with GitHub
-        </a>
-      </div>
-
-      <div class="divider">
-        <span>or with email</span>
-      </div>
-
-      <div id="error-box" class="error-banner" style="display:none;">
-        ⚠️ <span id="error-text">Invalid email or password</span>
-      </div>
-
-      <form id="auth-form" onsubmit="handleAuthSubmit(event)">
-        <div class="form-group">
-          <label class="form-label" for="email">Email Address</label>
-          <input type="email" id="email" class="form-input" placeholder="grandmaster@chessbud.dev" required />
+      <div class="card stack">
+        <div class="auth-tabs" role="tablist">
+          <a class="on" href="02-auth.html" aria-current="page">Sign up</a>
+          <a href="#signin">Log in</a>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="password">Password</label>
-          <input type="password" id="password" class="form-input" placeholder="••••••••••••" required />
+        <h1 style="font-size: 20px;">Create your account</h1>
+        <p class="card-sub" style="margin-top: -8px;">Connect your games and see where your rating is leaking.</p>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" type="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="pw">Password</label>
+          <input class="input" id="pw" type="password" placeholder="At least 8 characters" autocomplete="new-password">
         </div>
 
-        <button type="submit" id="submit-btn" class="btn-submit">Sign In to Dashboard</button>
-      </form>
+        <button class="btn btn-primary" style="width: 100%;">Create account</button>
 
-      <div class="auth-footer">
-        <span id="footer-prompt">Don't have an account yet?</span>
-        <a href="javascript:void(0)" id="footer-toggle" onclick="toggleMode()">Create account</a>
+        <div class="divider">or connect a platform</div>
+
+        <button class="btn btn-outline oauth-btn">Connect Chess.com</button>
+        <button class="btn btn-outline oauth-btn">Connect Lichess</button>
+
+        <p class="faint" style="text-align: center;">We only read your <strong>public</strong> game history.
+        No platform passwords, and you can disconnect anytime. Games you play here feed your insights automatically.</p>
       </div>
-    </div>
 
-    <p class="legal-note">
-      By signing in, you agree to ChessBud's <a href="/terms" style="color:var(--text-secondary);">Terms</a> and <a href="/privacy" style="color:var(--text-secondary);">Privacy Policy</a>.
-    </p>
+      <p class="faint" style="text-align: center;">Already have an account? <a href="#signin">Log in</a></p>
+    </main>
   </div>
-
-  <script>
-    let mode = 'login';
-
-    function switchTab(newMode) {
-      mode = newMode;
-      const btns = document.querySelectorAll('.tab-btn');
-      btns[0].classList.toggle('active', mode === 'login');
-      btns[1].classList.toggle('active', mode === 'register');
-
-      document.getElementById('submit-btn').textContent = mode === 'login' ? 'Sign In to Dashboard' : 'Create Free Account';
-      document.getElementById('footer-prompt').textContent = mode === 'login' ? "Don't have an account yet?" : 'Already have an account?';
-      document.getElementById('footer-toggle').textContent = mode === 'login' ? 'Create account' : 'Sign in';
-    }
-
-    function toggleMode() {
-      switchTab(mode === 'login' ? 'register' : 'login');
-    }
-
-    function handleAuthSubmit(e) {
-      e.preventDefault();
-      // Demo preview action
-      alert('Mockup: form submitted with ' + mode + ' flow.');
-    }
-  </script>
 </body>
 </html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChessBud — Design Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<style>
+  .cover {
+    border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 48px; text-align: center;
+    background:
+      radial-gradient(ellipse 60% 80% at 50% 0%, hsl(130 26% 55% / .07), transparent),
+      var(--surface);
+  }
+  .cover h1 { font-size: 40px; }
+  .cover .glyph { font-size: 44px; color: var(--accent-strong); }
+  .screen-card { display: block; color: inherit; }
+  .screen-card:hover { text-decoration: none; border-color: var(--border-strong); background: var(--surface-2); }
+  .screen-card .thumb {
+    display: grid; place-items: center;
+    aspect-ratio: 16 / 7;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--r-xs);
+    font-size: 34px; color: var(--text-faint);
+    margin-bottom: 12px;
+  }
+  .screen-card h3 { color: var(--text); }
+  .num { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html"><span class="mark">♞</span>ChessBud</a>
+      <nav class="topnav">
+        <a href="03-dashboard.html">Insights</a>
+        <a href="04-sparring-setup.html">Sparring</a>
+        <a href="06-scouting.html">Scouting</a>
+        <a href="07-settings.html">Settings</a>
+      </nav>
+      <span class="badge">Design mockups · v1</span>
+    </div>
+  </header>
+
+  <main class="page container stack">
+    <section class="cover">
+      <div class="glyph">♞</div>
+      <h1>ChessBud design mockups</h1>
+      <p style="max-width: 560px; margin: 12px auto 0;">
+        Diagnose your weaknesses from real games, then spar a human-like AI that
+        exploits them — with a coach in your corner. Static HTML/CSS mockups, one
+        file per screen. Start anywhere.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>Screens</h2>
+      <div class="grid grid-3">
+        <a class="card screen-card" href="00-design-system.html">
+          <div class="thumb">◈</div>
+          <span class="num">00</span>
+          <h3>Design System</h3>
+          <p class="card-sub">Tokens, color, type, buttons, forms, board, motion, states.</p>
+        </a>
+        <a class="card screen-card" href="01-landing.html">
+          <div class="thumb">♞</div>
+          <span class="num">01</span>
+          <h3>Landing</h3>
+          <p class="card-sub">Positioning: diagnosis → sparring closed loop. Sign-up CTA.</p>
+        </a>
+        <a class="card screen-card" href="02-auth.html">
+          <div class="thumb">◌</div>
+          <span class="num">02</span>
+          <h3>Auth</h3>
+          <p class="card-sub">Sign up / sign in, privacy note on public-data use.</p>
+        </a>
+        <a class="card screen-card" href="03-dashboard.html">
+          <div class="thumb">◎</div>
+          <span class="num">03</span>
+          <h3>Insights Dashboard</h3>
+          <p class="card-sub">Strengths &amp; weaknesses, openings W/D/L, motifs, suggestions, spar CTAs.</p>
+        </a>
+        <a class="card screen-card" href="04-sparring-setup.html">
+          <div class="thumb">⚔</div>
+          <span class="num">04</span>
+          <h3>Sparring Setup</h3>
+          <p class="card-sub">Modes, difficulty slider, pre-game prompt, opening drills.</p>
+        </a>
+        <a class="card screen-card" href="05-sparring-session.html">
+          <div class="thumb">♟</div>
+          <span class="num">05</span>
+          <h3>Sparring Session</h3>
+          <p class="card-sub">Board, move list, 4-tier progressive hints, mid-game prompting.</p>
+        </a>
+        <a class="card screen-card" href="06-scouting.html">
+          <div class="thumb">☢</div>
+          <span class="num">06</span>
+          <h3>Opponent Scouting</h3>
+          <p class="card-sub">Repertoire, weaknesses, head-to-head, matchup edge.</p>
+        </a>
+        <a class="card screen-card" href="07-settings.html">
+          <div class="thumb">⚙</div>
+          <span class="num">07</span>
+          <h3>Settings</h3>
+          <p class="card-sub">Connections, data sources, export, account.</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="section card">
+      <h2>Design principles</h2>
+      <div class="grid grid-2" style="margin-top: 16px;">
+        <div class="inner">
+          <h3>Dark-first "Obsidian &amp; Ivory"</h3>
+          <p class="card-sub">Warm-tinted darks (no pure black), desaturated green accent, cream board. Borders for elevation, not shadows.</p>
+        </div>
+        <div class="inner">
+          <h3>Diagnosis → practice in one click</h3>
+          <p class="card-sub">Every weakness and strength carries a CTA straight into a sparring setup, pre-briefed.</p>
+        </div>
+        <div class="inner">
+          <h3>Honest data</h3>
+          <p class="card-sub">Confidence pips (Low &lt;20 / Moderate 20–60 / High 60+ games) appear wherever insights appear.</p>
+        </div>
+        <div class="inner">
+          <h3>Craft rules</h3>
+          <p class="card-sub">4px spacing, concentric radii (inner = outer − padding), AAA text contrast, cubic-bezier(.4,0,.2,1) motion, reduced-motion respected.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <span>ChessBud design mockups — static HTML/CSS, no build step.</span>
+      <span>Set in Inter · JetBrains Mono</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings — ChessBud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<style>
+  .settings-nav { position: sticky; top: 80px; }
+  .settings-nav a {
+    display: block; padding: 8px 12px; border-radius: var(--r-sm);
+    color: var(--text-muted); font-size: 13.5px; font-weight: 500;
+  }
+  .settings-nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+  .settings-layout { display: grid; grid-template-columns: 200px 1fr; gap: 32px; align-items: start; }
+  @media (max-width: 900px) { .settings-layout { grid-template-columns: 1fr; } .settings-nav { position: static; } }
+  .conn { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+  .conn .plat { font-size: 18px; width: 36px; height: 36px; display: grid; place-items: center; background: var(--surface-3); border-radius: var(--r-xs); border: 1px solid var(--border-strong); }
+  .check { color: var(--accent-strong); font-weight: 700; }
+  .cross { color: var(--text-faint); font-weight: 700; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html"><span class="mark">♞</span>ChessBud</a>
+      <nav class="topnav">
+        <a href="03-dashboard.html">My Profile</a>
+        <a href="04-sparring-setup.html">Sparring</a>
+        <a href="06-scouting.html">Scouting</a>
+      </nav>
+      <div class="userchip"><span class="avatar">A</span> Alex</div>
+    </div>
+  </header>
+
+  <main class="page container">
+    <div style="margin-bottom: 24px;">
+      <h1>Settings</h1>
+      <p>Connections, data sources, and your data. Everything here is yours.</p>
+    </div>
+
+    <div class="settings-layout">
+      <nav class="settings-nav">
+        <a href="#connections">Connected accounts</a>
+        <a href="#sources">Data sources</a>
+        <a href="#export">Data export</a>
+        <a href="#account">Account</a>
+      </nav>
+
+      <div class="stack">
+        <!-- Connections (stories 2-4) -->
+        <section id="connections" class="card stack">
+          <h2 style="font-size: 18px;">Connected accounts</h2>
+          <p class="card-sub" style="margin-top: -8px;">We read your <strong>public</strong> game history via each platform's official API. No passwords, ever.</p>
+          <div class="conn">
+            <span class="plat">♔</span>
+            <div style="flex: 1;">
+              <strong>Chess.com</strong>
+              <div class="faint">Connected as <span class="mono">alex_endgame</span> · 31 games imported</div>
+            </div>
+            <span class="check">✓</span>
+            <button class="btn btn-ghost btn-sm">Disconnect</button>
+          </div>
+          <div class="conn">
+            <span class="plat">♞</span>
+            <div style="flex: 1;">
+              <strong>Lichess</strong>
+              <div class="faint">Connected as <span class="mono">alexRapid</span> · 43 games imported</div>
+            </div>
+            <span class="check">✓</span>
+            <button class="btn btn-ghost btn-sm">Disconnect</button>
+          </div>
+          <div class="conn" style="border-style: dashed;">
+            <span class="plat">♟</span>
+            <div style="flex: 1;">
+              <strong>ChessBud games</strong>
+              <div class="faint">Built in — every sparring match here adds to your insights automatically.</div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="newcc">Connect another Chess.com username</label>
+            <div class="row">
+              <input class="input" id="newcc" placeholder="username">
+              <button class="btn btn-outline">Connect</button>
+            </div>
+            <p class="hint-text">Import runs in the background — you'll see new games appear in your profile within a few minutes.</p>
+          </div>
+        </section>
+
+        <!-- Data sources (stories 7-8): advanced, non-prominent -->
+        <section id="sources" class="card stack">
+          <div class="card-head">
+            <h2 style="font-size: 18px;">Data sources</h2>
+            <span class="badge">Advanced</span>
+          </div>
+          <p class="card-sub" style="margin-top: -8px;">By default your insights use every connected source combined — that's the most accurate picture. Only change this if you know why.</p>
+          <div class="grid grid-2">
+            <label class="switch"><input type="checkbox" checked><span class="track"></span><span style="font-size: 13.5px;">Chess.com <span class="faint">(31 games)</span></span></label>
+            <label class="switch"><input type="checkbox" checked><span class="track"></span><span style="font-size: 13.5px;">Lichess <span class="faint">(43 games)</span></span></label>
+            <label class="switch"><input type="checkbox" checked><span class="track"></span><span style="font-size: 13.5px;">ChessBuddy games <span class="faint">(9 games)</span></span></label>
+          </div>
+          <div class="banner banner-amber">
+            <span class="ico">⚠</span>
+            <span>Turning off a source lowers your game count and may drop you into a lower confidence tier.</span>
+          </div>
+        </section>
+
+        <!-- Export (story 6) -->
+        <section id="export" class="card stack">
+          <h2 style="font-size: 18px;">Data export</h2>
+          <p class="card-sub" style="margin-top: -8px;">Your games belong to you. Export everything stored in ChessBuddy and take it anywhere.</p>
+          <div class="row" style="flex-wrap: wrap;">
+            <button class="btn btn-outline">Download as PGN</button>
+            <button class="btn btn-ghost">Download as JSON</button>
+          </div>
+          <p class="faint">Includes all imported and platform-played games with analyses. Exports are generated on demand.</p>
+        </section>
+
+        <!-- Account -->
+        <section id="account" class="card stack">
+          <h2 style="font-size: 18px;">Account</h2>
+          <div class="grid grid-2">
+            <div class="field">
+              <label for="em">Email</label>
+              <input class="input" id="em" type="email" value="alex@example.com">
+            </div>
+            <div class="field">
+              <label for="pw2">New password</label>
+              <input class="input" id="pw2" type="password" placeholder="Leave blank to keep current">
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary btn-sm">Save changes</button>
+            <button class="btn btn-danger btn-sm" style="margin-left: auto;">Delete account…</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <span>ChessBud · Settings</span>
+      <span class="faint">Privacy: only public Chess.com and Lichess data is used — stated clearly in onboarding and the privacy policy</span>
+    </div>
+  </footer>
+</body>
+</html>
