@@ -3,13 +3,13 @@ import time
 from typing import Annotated, Any, cast
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
+from backend.auth.jwt_codec import decode_jwt, encode_jwt
 from backend.auth.schemas import AuthResponse, LoginRequest, RegisterRequest
 from backend.auth.security import create_access_token, get_password_hash, verify_password
 from backend.core.config import settings
 from backend.core.database import get_session
 from backend.players.models import OAuthAccount, Player, PlayerPublic
 from fastapi import APIRouter, Depends, HTTPException, status
-from jose import jwt
 from sqlmodel import Session, select
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
@@ -90,7 +90,12 @@ async def oauth_login(provider: str, request: Request) -> RedirectResponse:
     if not client:
         raise HTTPException(status_code=404, detail="Provider not found")
     redirect_uri = str(request.url_for("oauth_callback", provider=provider))
-    if ("azurewebsites.net" in redirect_uri or request.headers.get("x-forwarded-proto") == "https") and redirect_uri.startswith("http://"):
+    is_https = (
+        "vercel.app" in redirect_uri
+        or "azurewebsites.net" in redirect_uri
+        or request.headers.get("x-forwarded-proto") == "https"
+    )
+    if is_https and redirect_uri.startswith("http://"):
         redirect_uri = redirect_uri.replace("http://", "https://", 1)
     nonce = secrets.token_urlsafe(16)
     state_payload = {
@@ -98,7 +103,7 @@ async def oauth_login(provider: str, request: Request) -> RedirectResponse:
         "nonce": nonce,
         "exp": int(time.time()) + 600,
     }
-    signed_state = jwt.encode(state_payload, settings.jwt_secret, algorithm="HS256")
+    signed_state = encode_jwt(state_payload, settings.jwt_secret, algorithm="HS256")
     res: RedirectResponse = await client.authorize_redirect(
         request, redirect_uri, state=signed_state, nonce=nonce
     )
@@ -141,10 +146,14 @@ async def oauth_callback(
         session_key = f"_state_{provider}_{state_param}"
         if not request.session.get(session_key):
             try:
-                decoded = jwt.decode(state_param, settings.jwt_secret, algorithms=["HS256"])
+                decoded = decode_jwt(state_param, settings.jwt_secret, algorithms=["HS256"])
                 if decoded.get("provider") == provider:
                     redirect_uri = str(request.url_for("oauth_callback", provider=provider))
-                    if ("azurewebsites.net" in redirect_uri or request.headers.get("x-forwarded-proto") == "https") and redirect_uri.startswith("http://"):
+                    is_https = (
+                        "azurewebsites.net" in redirect_uri
+                        or request.headers.get("x-forwarded-proto") == "https"
+                    )
+                    if is_https and redirect_uri.startswith("http://"):
                         redirect_uri = redirect_uri.replace("http://", "https://", 1)
                     request.session[session_key] = {
                         "data": {
@@ -225,7 +234,9 @@ async def oauth_callback(
                 url=f"{settings.frontend_url}/login?error=server_error",
                 status_code=status.HTTP_302_FOUND,
             )
-        raise HTTPException(status_code=500, detail="Internal server error during sign-in") from None
+        raise HTTPException(
+            status_code=500, detail="Internal server error during sign-in"
+        ) from None
 
     access_token = create_access_token(subject=player.id)
 

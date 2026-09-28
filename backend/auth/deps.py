@@ -1,12 +1,12 @@
 import uuid
 from typing import Annotated
 
+from backend.auth.jwt_codec import JWTError, decode_jwt
 from backend.core.config import settings
 from backend.core.database import get_session
 from backend.players.models import Player
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
 from sqlmodel import Session
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -21,8 +21,9 @@ def get_current_player(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-        player_id: str | None = payload.get("sub")
+        payload = decode_jwt(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        raw_sub = payload.get("sub")
+        player_id: str | None = str(raw_sub) if raw_sub is not None else None
         if player_id is None:
             raise credentials_exception
     except JWTError:

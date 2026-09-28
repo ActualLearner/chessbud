@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import bcrypt
+from backend.auth.jwt_codec import encode_jwt
 from backend.core.config import settings
-from jose import jwt
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -25,5 +25,4 @@ def create_access_token(subject: str | object, expires_delta: timedelta | None =
         expire = datetime.now(UTC) + timedelta(minutes=settings.jwt_expire_minutes)
 
     to_encode: dict[str, Any] = {"exp": expire, "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    return str(encoded_jwt)
+    return encode_jwt(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)

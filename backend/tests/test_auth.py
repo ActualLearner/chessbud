@@ -72,6 +72,7 @@ def test_protected_route(client: TestClient) -> None:
 
 def test_oauth_endpoints(client: TestClient) -> None:
     from unittest.mock import AsyncMock, patch
+
     from starlette.responses import RedirectResponse
 
     mock_oauth_client = AsyncMock()
@@ -110,7 +111,8 @@ def test_register_with_empty_password_returns_422(client: TestClient) -> None:
 def test_protected_route_rejects_missing_authorization_header(client: TestClient) -> None:
     resp: httpx.Response = client.get("/api/profile")
     assert resp.status_code == 401
-    assert "Not authenticated" in resp.json()["detail"] or "credentials" in resp.json()["detail"].lower()
+    detail = resp.json()["detail"]
+    assert "Not authenticated" in detail or "credentials" in detail.lower()
 
 
 def test_protected_route_rejects_malformed_jwt_token(client: TestClient) -> None:
@@ -123,9 +125,10 @@ def test_protected_route_rejects_malformed_jwt_token(client: TestClient) -> None
 
 
 def test_protected_route_rejects_expired_jwt_token(client: TestClient) -> None:
-    from datetime import timedelta
-    from backend.auth.security import create_access_token
     import uuid
+    from datetime import timedelta
+
+    from backend.auth.security import create_access_token
 
     expired_token = create_access_token(subject=uuid.uuid4(), expires_delta=timedelta(seconds=-60))
     resp: httpx.Response = client.get(
@@ -163,6 +166,6 @@ def test_login_with_non_existent_user_returns_401_without_user_enumeration(
 
     # Both error messages must be identical to avoid user enumeration
     assert wrong_pwd_detail == no_user_detail
-    assert "Incorrect email or password" == no_user_detail
+    assert no_user_detail == "Incorrect email or password"
 
 

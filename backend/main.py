@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from backend.auth.router import router as auth_router
 from backend.core.config import settings
@@ -18,7 +18,6 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware  # type: ign
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Ensure all tables exist on every startup (idempotent create_all).
-    # This covers fresh deployments where migrations haven't been run manually.
     init_db()
     yield
 
@@ -30,7 +29,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Trust X-Forwarded-Proto from Azure App Service reverse proxy
+# Trust X-Forwarded-Proto from reverse proxies
 # so request.url_for() generates https:// OAuth callback URLs
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")  # type: ignore[arg-type]
 
