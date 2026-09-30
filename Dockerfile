@@ -17,8 +17,7 @@ RUN pip install --no-cache-dir \
     "uvicorn[standard]>=0.30" \
     "sqlmodel>=0.0.21" \
     "psycopg[binary]>=3.1" \
-    "python-jose[cryptography]>=3.3" \
-    "passlib[bcrypt]>=1.7" \
+    "bcrypt>=4.1" \
     "authlib>=1.3" \
     "httpx>=0.27" \
     "google-genai>=0.8" \

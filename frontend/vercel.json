@@ -1,6 +1,5 @@
 {
   "rewrites": [
-    { "source": "/api/:match*", "destination": "https://chessbud-api.azurewebsites.net/api/:match*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
