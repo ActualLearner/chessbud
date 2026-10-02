@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/sources/{source_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resync Source */
+        post: operations["resync_source_api_profile_sources__source_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -118,6 +135,57 @@ export interface paths {
         post?: never;
         /** Delete Source */
         delete: operations["delete_source_api_profile_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Games */
+        get: operations["list_games_api_profile_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/games/{game_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Game Detail */
+        get: operations["get_game_detail_api_profile_games__game_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/games/{game_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analyze Game */
+        get: operations["analyze_game_api_profile_games__game_id__analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -157,6 +225,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feature Flags */
+        get: operations["get_feature_flags_api_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate Fen Position */
+        post: operations["evaluate_fen_position_api_analysis_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/pgn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Custom Pgn */
+        post: operations["analyze_custom_pgn_api_analysis_pgn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/insights": {
         parameters: {
             query?: never;
@@ -174,7 +293,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/scouting": {
+    "/api/openings/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Opening Tree */
+        get: operations["get_opening_tree_api_openings_tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/openings/traps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Opening Traps */
+        get: operations["list_opening_traps_api_openings_traps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/puzzles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Puzzles */
+        get: operations["list_puzzles_api_puzzles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/puzzles/generate": {
         parameters: {
             query?: never;
             header?: never;
@@ -182,6 +352,41 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /** Generate Personal Puzzles */
+        post: operations["generate_personal_puzzles_api_puzzles_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/puzzles/{puzzle_id}/attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Puzzle Attempt */
+        post: operations["submit_puzzle_attempt_api_puzzles__puzzle_id__attempt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scouting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scouting Reports */
+        get: operations["list_scouting_reports_api_scouting_get"];
         put?: never;
         /** Create Scouting Report */
         post: operations["create_scouting_report_api_scouting_post"];
@@ -232,7 +437,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Sparring Sessions */
+        get: operations["list_sparring_sessions_api_sparring_sessions_get"];
         put?: never;
         /** Create Sparring Session */
         post: operations["create_sparring_session_api_sparring_sessions_post"];
@@ -253,6 +459,74 @@ export interface paths {
         get: operations["get_sparring_session_api_sparring_sessions__session_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sparring/sessions/{session_id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Sparring Action */
+        post: operations["post_sparring_action_api_sparring_sessions__session_id__action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Study Plan */
+        get: operations["get_study_plan_api_study_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Study Plan */
+        post: operations["refresh_study_plan_api_study_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study/tasks/{task_id}/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Study Task */
+        post: operations["toggle_study_task_api_study_tasks__task_id__toggle_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -280,6 +554,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalyzePgnRequest */
+        AnalyzePgnRequest: {
+            /** Pgn */
+            pgn: string;
+        };
+        /** AnalyzePgnResponse */
+        AnalyzePgnResponse: {
+            /** White */
+            white: string;
+            /** Black */
+            black: string;
+            /** Event */
+            event: string;
+            /** Opening */
+            opening?: string | null;
+            /** Eco */
+            eco?: string | null;
+            /** Result */
+            result: string;
+            /** Initial Fen */
+            initial_fen: string;
+            /** Accuracy White */
+            accuracy_white: number;
+            /** Accuracy Black */
+            accuracy_black: number;
+            /** Classification Counts */
+            classification_counts: {
+                [key: string]: number;
+            };
+            /** Moves */
+            moves: components["schemas"]["AnalyzedPgnMove"][];
+        };
+        /** AnalyzedPgnMove */
+        AnalyzedPgnMove: {
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+            /** Fen Before */
+            fen_before: string;
+            /** Fen After */
+            fen_after: string;
+            /** Centipawns */
+            centipawns?: number | null;
+            /** Mate */
+            mate?: number | null;
+            /** Best Move */
+            best_move?: string | null;
+            /** Cp Loss */
+            cp_loss: number;
+            /** Classification */
+            classification: string;
+        };
         /** AuthResponse */
         AuthResponse: {
             /** Access Token */
@@ -346,6 +673,8 @@ export interface components {
             opponent_submode?: string | null;
             /** Scouted Username */
             scouted_username?: string | null;
+            /** Initial Fen */
+            initial_fen?: string | null;
             opening?: components["schemas"]["OpeningDrillInfo"] | null;
         };
         /** CreateSparringSessionResponse */
@@ -383,6 +712,191 @@ export interface components {
          * @enum {string}
          */
         DataSourceType: "chessdotcom" | "lichess" | "chessbud";
+        /** EndgameSubtypeItem */
+        EndgameSubtypeItem: {
+            /** Subtype */
+            subtype: string;
+            /** Games */
+            games: number;
+            /** Wins */
+            wins: number;
+            /** Win Rate */
+            win_rate: number;
+        };
+        /** EngineCandidateLine */
+        EngineCandidateLine: {
+            /** Rank */
+            rank: number;
+            /** Move San */
+            move_san: string;
+            /** Uci */
+            uci: string;
+            /** Pv San */
+            pv_san: string[];
+            /** Centipawns */
+            centipawns?: number | null;
+            /** Mate */
+            mate?: number | null;
+        };
+        /** EvaluateRequest */
+        EvaluateRequest: {
+            /** Fen */
+            fen: string;
+            /**
+             * Multipv
+             * @default 3
+             */
+            multipv: number;
+        };
+        /** EvaluateResponse */
+        EvaluateResponse: {
+            /** Fen */
+            fen: string;
+            /** Turn */
+            turn: string;
+            /** Centipawns */
+            centipawns?: number | null;
+            /** Mate */
+            mate?: number | null;
+            /** Best Move */
+            best_move?: string | null;
+            /** Is Game Over */
+            is_game_over: boolean;
+            /** Lines */
+            lines: components["schemas"]["EngineCandidateLine"][];
+        };
+        /** EvaluatedMoveSchema */
+        EvaluatedMoveSchema: {
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+            /** Fen Before */
+            fen_before: string;
+            /** Fen After */
+            fen_after: string;
+            /** Centipawns */
+            centipawns?: number | null;
+            /** Mate */
+            mate?: number | null;
+            /** Best Move */
+            best_move?: string | null;
+            /**
+             * Cp Loss
+             * @default 0
+             */
+            cp_loss: number;
+            /**
+             * Classification
+             * @default good
+             */
+            classification: string;
+        };
+        /** FeatureFlagsResponse */
+        FeatureFlagsResponse: {
+            /** Mid Game Prompting */
+            mid_game_prompting: boolean;
+            /** Hint Tier 4 */
+            hint_tier_4: boolean;
+            /** Opponent Scouting */
+            opponent_scouting: boolean;
+            /** Data Export */
+            data_export: boolean;
+            /** Full Insights */
+            full_insights: boolean;
+            /** Advanced Data Source Selector */
+            advanced_data_source_selector: boolean;
+        };
+        /** GameAnalysisResponse */
+        GameAnalysisResponse: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Accuracy White */
+            accuracy_white: number;
+            /** Accuracy Black */
+            accuracy_black: number;
+            /** Moves */
+            moves: components["schemas"]["EvaluatedMoveSchema"][];
+        };
+        /** GameDetailResponse */
+        GameDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source Type */
+            source_type: string;
+            /** Opening Eco */
+            opening_eco?: string | null;
+            /** Opening Name */
+            opening_name?: string | null;
+            player_color: components["schemas"]["PlayerColor"];
+            /** Player Elo */
+            player_elo?: number | null;
+            /** Result */
+            result: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /**
+             * Move Count
+             * @default 0
+             */
+            move_count: number;
+            /** Pgn */
+            pgn: string;
+            /** Moves */
+            moves: string[];
+            /**
+             * Tactical Motifs
+             * @default {}
+             */
+            tactical_motifs: {
+                [key: string]: number;
+            };
+        };
+        /** GameSummary */
+        GameSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source Type */
+            source_type: string;
+            /** Opening Eco */
+            opening_eco?: string | null;
+            /** Opening Name */
+            opening_name?: string | null;
+            player_color: components["schemas"]["PlayerColor"];
+            /** Player Elo */
+            player_elo?: number | null;
+            /** Result */
+            result: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /**
+             * Move Count
+             * @default 0
+             */
+            move_count: number;
+        };
+        /** GeneratePuzzlesResponse */
+        GeneratePuzzlesResponse: {
+            /** Created Count */
+            created_count: number;
+            /** Puzzles */
+            puzzles: components["schemas"]["PuzzlePublic"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -408,12 +922,60 @@ export interface components {
             confidence_score: components["schemas"]["ConfidenceScore"];
             /** Total Games */
             total_games: number;
+            /**
+             * Estimated Elo
+             * @default 1500
+             */
+            estimated_elo: number;
+            /**
+             * Win Count
+             * @default 0
+             */
+            win_count: number;
+            /**
+             * Loss Count
+             * @default 0
+             */
+            loss_count: number;
+            /**
+             * Draw Count
+             * @default 0
+             */
+            draw_count: number;
             /** Strengths */
             strengths: components["schemas"]["InsightItem"][];
             /** Weaknesses */
             weaknesses: components["schemas"]["InsightItem"][];
             /** Suggestions */
             suggestions: string[];
+            /**
+             * Opening Breakdown
+             * @default []
+             */
+            opening_breakdown: components["schemas"]["OpeningStatsItem"][];
+            /**
+             * Phase Stats
+             * @default []
+             */
+            phase_stats: components["schemas"]["PhaseStatsItem"][];
+            /**
+             * Endgame Subtypes
+             * @default []
+             */
+            endgame_subtypes: components["schemas"]["EndgameSubtypeItem"][];
+            /**
+             * Tactical Motifs
+             * @default {}
+             */
+            tactical_motifs: {
+                [key: string]: number;
+            };
+            /**
+             * Time Controls
+             * @default []
+             */
+            time_controls: components["schemas"]["TimeControlStatsItem"][];
+            habits?: components["schemas"]["PlayerHabitsSummary"] | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -421,6 +983,51 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MoveTreeEntry */
+        MoveTreeEntry: {
+            /** San */
+            san: string;
+            /** Uci */
+            uci: string;
+            /** Next Fen */
+            next_fen: string;
+            /**
+             * Games
+             * @default 0
+             */
+            games: number;
+            /**
+             * Wins
+             * @default 0
+             */
+            wins: number;
+            /**
+             * Draws
+             * @default 0
+             */
+            draws: number;
+            /**
+             * Losses
+             * @default 0
+             */
+            losses: number;
+            /**
+             * Win Rate
+             * @default 0
+             */
+            win_rate: number;
+            /**
+             * Is Theory
+             * @default false
+             */
+            is_theory: boolean;
+            /** Theory Note */
+            theory_note?: string | null;
+            /** Eco */
+            eco?: string | null;
+            /** Opening Name */
+            opening_name?: string | null;
         };
         /** OpeningDrillInfo */
         OpeningDrillInfo: {
@@ -430,12 +1037,128 @@ export interface components {
             name: string;
             /** Pgn */
             pgn: string;
+            /**
+             * Category
+             * @default Standard
+             */
+            category: string;
+            /**
+             * Is Branch
+             * @default false
+             */
+            is_branch: boolean;
+            /** Variations */
+            variations?: string[][];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+        };
+        /** OpeningStatsItem */
+        OpeningStatsItem: {
+            /** Eco */
+            eco?: string | null;
+            /** Opening */
+            opening: string;
+            /** Color */
+            color: string;
+            /** Games */
+            games: number;
+            /** Wins */
+            wins: number;
+            /** Draws */
+            draws: number;
+            /** Losses */
+            losses: number;
+            /** Win Rate */
+            win_rate: number;
+        };
+        /** OpeningTrapItem */
+        OpeningTrapItem: {
+            /** Id */
+            id: string;
+            /** Eco */
+            eco: string;
+            /** Name */
+            name: string;
+            /** Side */
+            side: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Moves */
+            moves: string[];
+            /** Trigger Fen */
+            trigger_fen: string;
+            /** Punishment */
+            punishment: string;
+            /** Explanation */
+            explanation: string;
+        };
+        /** OpeningTreeResponse */
+        OpeningTreeResponse: {
+            /** Fen */
+            fen: string;
+            /** Fen Key */
+            fen_key: string;
+            /** Eco */
+            eco?: string | null;
+            /** Opening Name */
+            opening_name: string;
+            /** Total Matching Games */
+            total_matching_games: number;
+            /** Moves */
+            moves: components["schemas"]["MoveTreeEntry"][];
+        };
+        /** PhaseStatsItem */
+        PhaseStatsItem: {
+            /** Phase */
+            phase: string;
+            /** Games */
+            games: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Draws */
+            draws: number;
+            /** Win Rate */
+            win_rate: number;
         };
         /**
          * PlayerColor
          * @enum {string}
          */
         PlayerColor: "white" | "black";
+        /** PlayerHabitsSummary */
+        PlayerHabitsSummary: {
+            /**
+             * White Win Rate
+             * @default 0
+             */
+            white_win_rate: number;
+            /**
+             * Black Win Rate
+             * @default 0
+             */
+            black_win_rate: number;
+            /** Avg Castle Move */
+            avg_castle_move?: number | null;
+            /** Castled Early Win Rate */
+            castled_early_win_rate?: number | null;
+            /** Never Castled Loss Rate */
+            never_castled_loss_rate?: number | null;
+            /**
+             * Avg Game Moves
+             * @default 0
+             */
+            avg_game_moves: number;
+            /**
+             * Quick Losses
+             * @default 0
+             */
+            quick_losses: number;
+        };
         /** PlayerPublic */
         PlayerPublic: {
             /** Email */
@@ -461,6 +1184,84 @@ export interface components {
             player: components["schemas"]["PlayerPublic"];
             /** Data Sources */
             data_sources: components["schemas"]["DataSourcePublic"][];
+            /**
+             * Estimated Elo
+             * @default 1500
+             */
+            estimated_elo: number;
+            /**
+             * Total Games
+             * @default 0
+             */
+            total_games: number;
+        };
+        /** PuzzleAttemptRequest */
+        PuzzleAttemptRequest: {
+            /** Moves */
+            moves: string[];
+        };
+        /** PuzzleAttemptResponse */
+        PuzzleAttemptResponse: {
+            /** Status */
+            status: string;
+            /** Correct */
+            correct: boolean;
+            /** Next Move */
+            next_move?: string | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Tactical Rating */
+            tactical_rating: number;
+        };
+        /** PuzzlePublic */
+        PuzzlePublic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source Game Id */
+            source_game_id?: string | null;
+            /** Title */
+            title: string;
+            /** Motif */
+            motif: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Rating */
+            rating: number;
+            /** Fen */
+            fen: string;
+            /** Solution Length */
+            solution_length: number;
+            /** Hint Text */
+            hint_text: string;
+            /** Explanation */
+            explanation: string;
+            /** Is Personal */
+            is_personal: boolean;
+            /** Attempts Count */
+            attempts_count: number;
+            /** Solved Count */
+            solved_count: number;
+            /**
+             * Solved By Player
+             * @default false
+             */
+            solved_by_player: boolean;
+        };
+        /** PuzzleStatsResponse */
+        PuzzleStatsResponse: {
+            /** Tactical Rating */
+            tactical_rating: number;
+            /** Total Solved */
+            total_solved: number;
+            /** Total Attempts */
+            total_attempts: number;
+            /** Personal Puzzles */
+            personal_puzzles: number;
+            /** Puzzles */
+            puzzles: components["schemas"]["PuzzlePublic"][];
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -490,6 +1291,53 @@ export interface components {
             report: {
                 [key: string]: unknown;
             };
+        };
+        /** ScoutingReportSummary */
+        ScoutingReportSummary: {
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+            /** Scouted Username */
+            scouted_username: string;
+            /** Scouted Platform */
+            scouted_platform: string;
+            /** Confidence Score */
+            confidence_score: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** SparringActionRequest */
+        SparringActionRequest: {
+            /** Type */
+            type: string;
+            /** San */
+            san?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Tier */
+            tier?: number | null;
+            /**
+             * Current Ply Tier
+             * @default 0
+             */
+            current_ply_tier: number;
+        };
+        /** SparringActionResponse */
+        SparringActionResponse: {
+            /** Events */
+            events: {
+                [key: string]: unknown;
+            }[];
         };
         /**
          * SparringMode
@@ -522,6 +1370,8 @@ export interface components {
             opponent_submode?: string | null;
             /** Scouted Username */
             scouted_username?: string | null;
+            /** Initial Fen */
+            initial_fen?: string | null;
             /**
              * Id
              * Format: uuid
@@ -551,6 +1401,114 @@ export interface components {
             created_at?: string;
             /** Ended At */
             ended_at?: string | null;
+        };
+        /** SparringSessionSummary */
+        SparringSessionSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            mode: components["schemas"]["SparringMode"];
+            /** Focus Area */
+            focus_area?: string | null;
+            /** Relative Difficulty */
+            relative_difficulty: number;
+            player_color: components["schemas"]["PlayerColor"];
+            /** Scouted Username */
+            scouted_username?: string | null;
+            /** Opening Eco */
+            opening_eco?: string | null;
+            /** Opening Name */
+            opening_name?: string | null;
+            /** Result */
+            result?: string | null;
+            /**
+             * Move Count
+             * @default 0
+             */
+            move_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at?: string | null;
+        };
+        /** StudyPlanResponse */
+        StudyPlanResponse: {
+            /** Total Xp */
+            total_xp: number;
+            /** Level */
+            level: number;
+            /** Xp To Next Level */
+            xp_to_next_level: number;
+            /** Streak Days */
+            streak_days: number;
+            /** Completed Tasks Count */
+            completed_tasks_count: number;
+            /** Completion Pct */
+            completion_pct: number;
+            /** Diagnostic Summary */
+            diagnostic_summary: string;
+            /** Tasks */
+            tasks: components["schemas"]["StudyTaskPublic"][];
+        };
+        /** StudyTaskPublic */
+        StudyTaskPublic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Day Index */
+            day_index: number;
+            /** Task Type */
+            task_type: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Focus Area */
+            focus_area: string;
+            /** Target Route */
+            target_route: string;
+            /** Xp Reward */
+            xp_reward: number;
+            /** Completed */
+            completed: boolean;
+            /** Completed At */
+            completed_at?: string | null;
+        };
+        /** TimeControlStatsItem */
+        TimeControlStatsItem: {
+            /** Category */
+            category: string;
+            /** Games */
+            games: number;
+            /** Wins */
+            wins: number;
+            /** Draws */
+            draws: number;
+            /** Losses */
+            losses: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Avg Moves */
+            avg_moves: number;
+        };
+        /** ToggleStudyTaskResponse */
+        ToggleStudyTaskResponse: {
+            task: components["schemas"]["StudyTaskPublic"];
+            /** Total Xp */
+            total_xp: number;
+            /** Level */
+            level: number;
+            /** Streak Days */
+            streak_days: number;
+            /** Completion Pct */
+            completion_pct: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -755,6 +1713,37 @@ export interface operations {
             };
         };
     };
+    resync_source_api_profile_sources__source_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_source_api_profile_sources__source_id__delete: {
         parameters: {
             query?: never;
@@ -775,6 +1764,99 @@ export interface operations {
                     "application/json": {
                         [key: string]: boolean;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_games_api_profile_games_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_game_detail_api_profile_games__game_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyze_game_api_profile_games__game_id__analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameAnalysisResponse"];
                 };
             };
             /** @description Validation Error */
@@ -830,6 +1912,92 @@ export interface operations {
             };
         };
     };
+    get_feature_flags_api_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlagsResponse"];
+                };
+            };
+        };
+    };
+    evaluate_fen_position_api_analysis_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyze_custom_pgn_api_analysis_pgn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzePgnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyzePgnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_insights_api_profile_insights_get: {
         parameters: {
             query?: {
@@ -857,6 +2025,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_opening_tree_api_openings_tree_get: {
+        parameters: {
+            query?: {
+                fen?: string;
+                color?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningTreeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_opening_traps_api_openings_traps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningTrapItem"][];
+                };
+            };
+        };
+    };
+    list_puzzles_api_puzzles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleStatsResponse"];
+                };
+            };
+        };
+    };
+    generate_personal_puzzles_api_puzzles_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratePuzzlesResponse"];
+                };
+            };
+        };
+    };
+    submit_puzzle_attempt_api_puzzles__puzzle_id__attempt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PuzzleAttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleAttemptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scouting_reports_api_scouting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoutingReportSummary"][];
                 };
             };
         };
@@ -945,6 +2260,26 @@ export interface operations {
             };
         };
     };
+    list_sparring_sessions_api_sparring_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SparringSessionSummary"][];
+                };
+            };
+        };
+    };
     create_sparring_session_api_sparring_sessions_post: {
         parameters: {
             query?: never;
@@ -996,6 +2331,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SparringSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sparring_action_api_sparring_sessions__session_id__action_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SparringActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SparringActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_study_plan_api_study_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlanResponse"];
+                };
+            };
+        };
+    };
+    refresh_study_plan_api_study_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlanResponse"];
+                };
+            };
+        };
+    };
+    toggle_study_task_api_study_tasks__task_id__toggle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToggleStudyTaskResponse"];
                 };
             };
             /** @description Validation Error */

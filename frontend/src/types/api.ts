@@ -25,6 +25,8 @@ export interface DataSourcePublic {
 export interface ProfileResponse {
   player: PlayerPublic;
   data_sources: DataSourcePublic[];
+  estimated_elo?: number;
+  total_games?: number;
 }
 
 export interface InsightItem {
@@ -36,12 +38,47 @@ export interface InsightItem {
   focus_area: string;
 }
 
+export interface OpeningStatsItem {
+  eco?: string | null;
+  opening: string;
+  color: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+}
+
+export interface PhaseStatsItem {
+  phase: string;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  win_rate: number;
+}
+
+export interface EndgameSubtypeItem {
+  subtype: string;
+  games: number;
+  wins: number;
+  win_rate: number;
+}
+
 export interface InsightsResponse {
   confidence_score: ConfidenceLevel;
   total_games: intNumber;
+  estimated_elo?: intNumber;
+  win_count?: intNumber;
+  loss_count?: intNumber;
+  draw_count?: intNumber;
   strengths: InsightItem[];
   weaknesses: InsightItem[];
   suggestions: string[];
+  opening_breakdown?: OpeningStatsItem[];
+  phase_stats?: PhaseStatsItem[];
+  endgame_subtypes?: EndgameSubtypeItem[];
+  tactical_motifs?: Record<string, intNumber>;
 }
 
 type intNumber = number;
@@ -59,6 +96,47 @@ export interface OpeningDrillInfo {
   eco: string;
   name: string;
   pgn: string;
+  category?: string;
+  is_branch?: boolean;
+  variations?: string[][];
+  description?: string;
+}
+
+export interface GameSummary {
+  id: string;
+  source_type: string;
+  opening_eco?: string | null;
+  opening_name?: string | null;
+  player_color: PlayerColor;
+  player_elo?: number | null;
+  result: string;
+  played_at: string;
+  move_count: number;
+}
+
+export interface GameDetailResponse extends GameSummary {
+  pgn: string;
+  moves: string[];
+  tactical_motifs: Record<string, number>;
+}
+
+export interface EvaluatedMove {
+  ply: number;
+  san: string;
+  fen_before: string;
+  fen_after: string;
+  centipawns: number | null;
+  mate: number | null;
+  best_move: string | null;
+  cp_loss: number;
+  classification: string;
+}
+
+export interface GameAnalysisResponse {
+  game_id: string;
+  accuracy_white: number;
+  accuracy_black: number;
+  moves: EvaluatedMove[];
 }
 
 export interface CreateSparringSessionRequest {

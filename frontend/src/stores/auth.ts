@@ -1,10 +1,11 @@
-import { create } from "zustand";
+import { createStore } from "./createStore";
 
 export interface Player {
   id: string;
   email: string;
   created_at: string;
   onboarding_dismissed: boolean;
+  estimated_elo?: number;
 }
 
 interface AuthState {
@@ -30,7 +31,7 @@ const getInitialToken = (): string | null => {
   return null;
 };
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = createStore<AuthState>((set) => ({
   token: getInitialToken(),
   player: null,
   setAuth: (token, player) => {
