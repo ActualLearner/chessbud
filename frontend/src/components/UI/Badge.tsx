@@ -1,6 +1,5 @@
 import React from 'react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { clsx, cn } from '../../utils/cn';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: 'emerald' | 'amber' | 'rose' | 'blue' | 'slate' | 'purple';
@@ -41,13 +40,11 @@ export const Badge: React.FC<BadgeProps> = ({
 
   return (
     <span
-      className={twMerge(
-        clsx(
-          'inline-flex items-center gap-1.5 rounded-full border tracking-wide uppercase font-mono select-none',
-          variants[variant],
-          sizes[size],
-          className
-        )
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border tracking-wide uppercase font-mono select-none',
+        variants[variant],
+        sizes[size],
+        className
       )}
       {...props}
     >

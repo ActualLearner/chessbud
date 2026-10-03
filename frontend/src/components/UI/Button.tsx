@@ -1,7 +1,6 @@
 import React from 'react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import { Loader2 } from 'lucide-react';
+import { cn } from '../../utils/cn';
+import { Loader2 } from './Icons';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'emerald';
@@ -19,11 +18,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       primary:
         'bg-slate-100 text-slate-900 hover:bg-white active:bg-slate-200 shadow-sm focus-visible:ring-slate-400 font-semibold',
       secondary:
-        'bg-background-elevated hover:bg-background-hover text-slate-200 border border-border hover:border-border-strong focus-visible:ring-slate-500',
+        'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-slate-600 focus-visible:ring-slate-500',
       outline:
-        'bg-transparent hover:bg-background-card text-slate-300 border border-border hover:border-slate-500 focus-visible:ring-slate-500',
+        'bg-transparent hover:bg-slate-800/60 text-slate-300 border border-slate-700 hover:border-slate-500 focus-visible:ring-slate-500',
       ghost:
-        'bg-transparent hover:bg-background-hover text-slate-300 hover:text-white focus-visible:ring-slate-500',
+        'bg-transparent hover:bg-slate-800/70 text-slate-300 hover:text-white focus-visible:ring-slate-500',
       danger:
         'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 focus-visible:ring-rose-500',
       emerald:
@@ -41,7 +40,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={disabled || loading}
-        className={twMerge(clsx(baseStyles, variants[variant], sizes[size], className))}
+        className={cn(baseStyles, variants[variant], sizes[size], className)}
         {...props}
       >
         {loading ? (
