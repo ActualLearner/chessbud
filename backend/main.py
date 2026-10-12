@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from backend.analysis.router import router as analysis_router
 from backend.auth.router import router as auth_router
 from backend.core.config import settings
 from backend.core.database import init_db
@@ -49,6 +50,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(profile_router)
+app.include_router(analysis_router)
 app.include_router(insights_router)
 app.include_router(scouting_router)
 app.include_router(sparring_router)
