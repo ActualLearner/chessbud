@@ -6,6 +6,7 @@ from backend.auth.router import router as auth_router
 from backend.core.config import settings
 from backend.core.database import init_db
 from backend.data_sources.router import router as profile_router
+from backend.feature_flags.router import router as feature_flags_router
 from backend.insights.router import router as insights_router
 from backend.scouting.router import router as scouting_router
 from backend.sparring.router import router as sparring_router
@@ -50,6 +51,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(profile_router)
+app.include_router(feature_flags_router)
 app.include_router(analysis_router)
 app.include_router(insights_router)
 app.include_router(scouting_router)
