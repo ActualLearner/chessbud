@@ -1,9 +1,13 @@
 import io
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+import chess
 import chess.pgn
 from backend.data_sources.models import PlayerColor
+
+_CLK_RE = re.compile(r"\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]")
 
 
 @dataclass
@@ -15,6 +19,39 @@ class ParsedGameData:
     opening_name: str | None
     player_color: PlayerColor
     played_at: datetime
+    player_elo: int | None = None
+    moves_san: list[str] = field(default_factory=list)
+
+
+def _parse_int_elo(raw: str | None) -> int | None:
+    if not raw:
+        return None
+    cleaned = raw.strip()
+    if cleaned.isdigit():
+        val = int(cleaned)
+        return val if 100 <= val <= 3500 else None
+    return None
+
+
+def extract_player_clocks(pgn_text: str, player_color: PlayerColor) -> list[float]:
+    """Extract remaining clock times (seconds) for *player_color* from PGN [%clk] tags."""
+    game = chess.pgn.read_game(io.StringIO(pgn_text))
+    if not game:
+        return []
+    target_turn = chess.WHITE if player_color == PlayerColor.white else chess.BLACK
+    clocks: list[float] = []
+    node = game
+    board = game.board()
+    while node.variations:
+        next_node = node.variations[0]
+        if board.turn == target_turn and next_node.comment:
+            m = _CLK_RE.search(next_node.comment)
+            if m:
+                sec = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+                clocks.append(sec)
+        board.push(next_node.move)
+        node = next_node
+    return clocks
 
 
 def parse_game_pgn(
@@ -30,6 +67,9 @@ def parse_game_pgn(
     white = str(game.headers.get("White", "")).lower()
     player_color = PlayerColor.white if username.lower() == white else PlayerColor.black
 
+    elo_header = "WhiteElo" if player_color == PlayerColor.white else "BlackElo"
+    player_elo = _parse_int_elo(game.headers.get(elo_header))
+
     opening_eco = game.headers.get("ECO") or None
     opening_name = game.headers.get("Opening") or None
 
@@ -37,7 +77,6 @@ def parse_game_pgn(
         url = str(game.headers.get("ECOUrl"))
         parts = url.rstrip("/").split("/")
         if parts:
-            import re
             slug = parts[-1].replace("-", " ")
             slug = re.sub(r"\s+\d+\.{1,3}.*$", "", slug).strip()
             if slug:
@@ -45,9 +84,16 @@ def parse_game_pgn(
 
     if not opening_name and opening_eco:
         from backend.core.openings import get_opening_name_from_eco
+
         opening_name = get_opening_name_from_eco(opening_eco)
 
     result = str(game.headers.get("Result", "*"))
+
+    board = game.board()
+    moves_san: list[str] = []
+    for move in game.mainline_moves():
+        moves_san.append(board.san(move))
+        board.push(move)
 
     if not played_at:
         date_str = game.headers.get("UTCDate") or game.headers.get("Date")
@@ -69,4 +115,6 @@ def parse_game_pgn(
         opening_name=opening_name,
         player_color=player_color,
         played_at=played_at,
+        player_elo=player_elo,
+        moves_san=moves_san,
     )

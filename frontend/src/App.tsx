@@ -6,6 +6,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { SparringSetup } from "./pages/SparringSetup";
 import { SparringSessionPage } from "./pages/SparringSessionPage";
 import { Scouting } from "./pages/Scouting";
+import { GameReview } from "./pages/GameReview";
 import { AnalysisBoard } from "./pages/AnalysisBoard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
@@ -21,6 +22,7 @@ function App() {
         <Route path="/sparring/:sessionId" element={<SparringSessionPage />} />
         <Route path="/scouting" element={<Scouting />} />
         <Route path="/analysis" element={<AnalysisBoard />} />
+        <Route path="/games/:gameId" element={<GameReview />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

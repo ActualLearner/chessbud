@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RotateCcw, Copy, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RotateCcw, Copy, Check } from './UI/Icons';
 import { Button } from './UI/Button';
 
 interface MoveHistoryProps {

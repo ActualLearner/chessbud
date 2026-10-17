@@ -46,6 +46,7 @@ async def sync_data_source(
                     opening_eco=g.opening_eco,
                     opening_name=g.opening_name,
                     player_color=g.player_color,
+                    player_elo=g.player_elo,
                     played_at=g.played_at,
                 )
                 session.add(new_game)
