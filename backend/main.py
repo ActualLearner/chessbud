@@ -8,6 +8,7 @@ from backend.core.database import init_db
 from backend.data_sources.router import router as profile_router
 from backend.feature_flags.router import router as feature_flags_router
 from backend.insights.router import router as insights_router
+from backend.openings.router import router as openings_router
 from backend.puzzles.router import router as puzzles_router
 from backend.scouting.router import router as scouting_router
 from backend.sparring.router import router as sparring_router
@@ -55,6 +56,7 @@ app.include_router(profile_router)
 app.include_router(feature_flags_router)
 app.include_router(analysis_router)
 app.include_router(insights_router)
+app.include_router(openings_router)
 app.include_router(puzzles_router)
 app.include_router(scouting_router)
 app.include_router(sparring_router)
