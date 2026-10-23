@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { Zap, ShieldAlert, Sparkles, Filter, Loader2, ArrowRight } from "lucide-react";
+import { Zap, ShieldAlert, Sparkles, Filter, Loader2, ArrowRight } from "./UI/Icons";
+import { AnalyticsCharts } from "./AnalyticsCharts";
 import { formatOpeningText } from "../utils/openings";
 
 type DataSourcePublic = components["schemas"]["DataSourcePublic"];
@@ -206,6 +207,19 @@ export function InsightsView({ sources }: InsightsViewProps) {
               </ul>
             </div>
           )}
+
+          <AnalyticsCharts
+            estimatedElo={insights.estimated_elo}
+            winCount={insights.win_count}
+            lossCount={insights.loss_count}
+            drawCount={insights.draw_count}
+            openingBreakdown={insights.opening_breakdown}
+            phaseStats={insights.phase_stats}
+            endgameSubtypes={insights.endgame_subtypes}
+            tacticalMotifs={insights.tactical_motifs}
+            timeControls={insights.time_controls}
+            habits={insights.habits}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 matrix-grid">
             {/* Strengths */}

@@ -4,8 +4,19 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ConnectAccountModal } from "../components/ConnectAccountModal";
 import { InsightsView } from "../components/InsightsView";
-import { Swords, Search, Download, Database, Plus, Trash2, RefreshCw } from "lucide-react";
-import { motion } from "framer-motion";
+import {
+  Swords,
+  Search,
+  Download,
+  Database,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Target,
+  BookOpen,
+  Trophy,
+  BarChart3,
+} from "../components/UI/Icons";
 
 export function Dashboard() {
   const [type, setType] = useState<"chessdotcom" | "lichess">("chessdotcom");
@@ -23,6 +34,24 @@ export function Dashboard() {
       const sources = query.state.data?.data_sources;
       const hasSyncing = sources?.some((s) => !s.last_synced_at);
       return hasSyncing ? 1000 : false;
+    },
+  });
+
+  const { data: recentGames = [] } = useQuery({
+    queryKey: ["recent-games"],
+    queryFn: async () => {
+      const res = await api.GET("/api/profile/games", {
+        params: { query: { limit: 8 } },
+      });
+      return Array.isArray(res.data) ? res.data : [];
+    },
+  });
+
+  const { data: recentSessions = [] } = useQuery({
+    queryKey: ["recent-sparring-sessions"],
+    queryFn: async () => {
+      const res = await api.GET("/api/sparring/sessions");
+      return Array.isArray(res.data) ? res.data : [];
     },
   });
 
@@ -61,6 +90,39 @@ export function Dashboard() {
     }
   }
 
+  async function handleResync(id: string) {
+    try {
+      setError(null);
+      await api.POST("/api/profile/sources/{source_id}/sync", {
+        params: { path: { source_id: id } },
+      });
+      await refetch();
+    } catch {
+      setError("Failed to re-sync data source.");
+    }
+  }
+
+  async function handleExportPgn() {
+    try {
+      const resp = await api.fetchRaw("/api/profile/export");
+      if (!resp.ok) {
+        setError("Failed to export PGN games.");
+        return;
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "chessbud_games.pgn";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Failed to export PGN games.");
+    }
+  }
+
   const sources = profile?.data_sources ?? [];
 
   return (
@@ -74,10 +136,17 @@ export function Dashboard() {
       {/* ── Top Row: Title + Actions ── */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 dashboard-header">
         <div className="space-y-0.5">
-          <p className="text-xs font-medium text-slate-500 tracking-wide uppercase">
-            Welcome back
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-100">Dashboard</h1>
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-medium text-slate-500 tracking-wide uppercase">
+              Welcome back
+            </p>
+            {typeof profile?.estimated_elo === "number" && profile.total_games > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                Elo ~{String(profile.estimated_elo)} ({String(profile.total_games)} games)
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-100">ChessBud Dashboard</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 header-actions">
@@ -97,14 +166,48 @@ export function Dashboard() {
             <span>Scout Opponents</span>
           </Link>
 
-          <a
-            href="/api/profile/export"
-            download="chessbud_games.pgn"
+          <Link
+            to="/puzzles"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/10 hover:border-white/20 bg-white/[0.03] hover:bg-white/[0.06] text-slate-300 hover:text-slate-100 font-semibold text-sm transition-all duration-150 btn-secondary"
+          >
+            <Target className="w-4 h-4" />
+            <span>Puzzles</span>
+          </Link>
+
+          <Link
+            to="/openings"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/10 hover:border-white/20 bg-white/[0.03] hover:bg-white/[0.06] text-slate-300 hover:text-slate-100 font-semibold text-sm transition-all duration-150 btn-secondary"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Openings</span>
+          </Link>
+
+          <Link
+            to="/study"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/10 hover:border-white/20 bg-white/[0.03] hover:bg-white/[0.06] text-slate-300 hover:text-slate-100 font-semibold text-sm transition-all duration-150 btn-secondary"
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Study Plan</span>
+          </Link>
+
+          <Link
+            to="/analysis"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/10 hover:border-white/20 bg-white/[0.03] hover:bg-white/[0.06] text-slate-300 hover:text-slate-100 font-semibold text-sm transition-all duration-150 btn-secondary"
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Analysis</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              void handleExportPgn();
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-500 hover:text-slate-300 font-medium text-sm transition-all duration-150 btn-export"
           >
             <Download className="w-4 h-4" />
             <span>Export PGN</span>
-          </a>
+          </button>
         </div>
       </header>
 
@@ -135,6 +238,9 @@ export function Dashboard() {
             void handleConnect(e);
           }}
         >
+          <label htmlFor="source-type" className="sr-only">
+            Platform
+          </label>
           <select
             id="source-type"
             value={type}
@@ -147,6 +253,9 @@ export function Dashboard() {
             <option value="lichess">Lichess</option>
           </select>
 
+          <label htmlFor="source-username" className="sr-only">
+            Username
+          </label>
           <input
             id="source-username"
             type="text"
@@ -178,12 +287,10 @@ export function Dashboard() {
           ) : (
             <ul className="space-y-2">
               {sources.map((s, i) => (
-                <motion.li
+                <li
                   key={s.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: i * 0.06, ease: "easeOut" }}
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-white/[0.06] bg-white/[0.02] source-item"
+                  style={{ animationDelay: `${String(i * 60)}ms` }}
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-white/[0.06] bg-white/[0.02] source-item animate-fade-slide-in"
                 >
                   {/* Left: platform badge + username */}
                   <div className="flex items-center gap-3 min-w-0 source-info">
@@ -219,6 +326,17 @@ export function Dashboard() {
 
                     <button
                       type="button"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all duration-150 btn-resync"
+                      onClick={() => {
+                        void handleResync(s.id);
+                      }}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Re-sync</span>
+                    </button>
+
+                    <button
+                      type="button"
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-slate-600 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-150 btn-danger"
                       onClick={() => {
                         void handleDelete(s.id);
@@ -228,7 +346,7 @@ export function Dashboard() {
                       <span>Disconnect</span>
                     </button>
                   </div>
-                </motion.li>
+                </li>
               ))}
             </ul>
           )}
@@ -237,6 +355,83 @@ export function Dashboard() {
 
       {/* ── Insights ── */}
       <InsightsView sources={sources} />
+
+      {/* ── Recent Games & Sparring History ── */}
+      {(recentGames.length > 0 || recentSessions.length > 0) && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+          {recentGames.length > 0 && (
+            <div className="rounded-2xl border border-white/[0.06] bg-[#0f1117] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-200 tracking-tight">
+                  Recent Games
+                </h2>
+                <span className="text-[11px] font-mono text-slate-500">
+                  {String(recentGames.length)} loaded
+                </span>
+              </div>
+              <ul className="divide-y divide-white/[0.05]">
+                {recentGames.map((g) => (
+                  <li key={g.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-medium text-slate-200 truncate">
+                        {g.opening_eco ? (
+                          <span className="font-mono text-amber-400 mr-1.5">{g.opening_eco}</span>
+                        ) : null}
+                        {g.opening_name ?? "Standard Game"}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {g.player_color} • {g.result} • {String(g.move_count)} moves
+                      </div>
+                    </div>
+                    <Link
+                      to={`/games/${g.id}`}
+                      className="shrink-0 px-2.5 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-semibold transition"
+                    >
+                      Review
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {recentSessions.length > 0 && (
+            <div className="rounded-2xl border border-white/[0.06] bg-[#0f1117] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-200 tracking-tight">
+                  Recent Sparring Sessions
+                </h2>
+                <span className="text-[11px] font-mono text-slate-500">
+                  {String(recentSessions.length)} sessions
+                </span>
+              </div>
+              <ul className="divide-y divide-white/[0.05]">
+                {recentSessions.slice(0, 8).map((sess) => (
+                  <li key={sess.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-medium text-slate-200 truncate capitalize">
+                        {sess.mode.replace(/_/g, " ")}
+                        {sess.opening_name ? ` — ${sess.opening_name}` : ""}
+                        {sess.scouted_username ? ` vs ${sess.scouted_username}` : ""}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {sess.player_color} • {sess.result ?? "In progress"} •{" "}
+                        {String(sess.move_count)} plies
+                      </div>
+                    </div>
+                    <Link
+                      to={`/sparring/${sess.id}`}
+                      className="shrink-0 px-2.5 py-1 rounded-lg border border-white/10 hover:border-amber-500/30 bg-white/[0.03] hover:bg-amber-500/10 text-slate-300 hover:text-amber-300 font-semibold transition"
+                    >
+                      {sess.result ? "View" : "Resume"}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

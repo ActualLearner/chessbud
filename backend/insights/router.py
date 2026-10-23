@@ -4,9 +4,10 @@ from typing import Annotated
 
 from backend.auth.deps import get_current_player
 from backend.core.database import get_session
-from backend.data_sources.models import Game
+from backend.data_sources.models import Game, estimate_player_elo
 from backend.director.service import DirectorService
-from backend.insights.engine import compute_insights
+from backend.insights.analytics import compute_time_control_and_habits
+from backend.insights.engine import compute_detailed_insights
 from backend.insights.schemas import InsightsResponse
 from backend.players.models import Player
 from fastapi import APIRouter, Depends
@@ -35,17 +36,28 @@ async def get_insights(
             query = query.where(col(Game.data_source_id).in_(source_ids))
 
     games = session.exec(query).all()
-    confidence, strengths, weaknesses = compute_insights(games)
+    detailed = compute_detailed_insights(games)
+    time_controls, habits = compute_time_control_and_habits(games)
 
     suggestions = await director_service.generate_practice_suggestions(
-        strengths=[s.title for s in strengths],
-        weaknesses=[w.title for w in weaknesses],
+        strengths=[s.title for s in detailed.strengths],
+        weaknesses=[w.title for w in detailed.weaknesses],
     )
 
     return InsightsResponse(
-        confidence_score=confidence,
+        confidence_score=detailed.confidence,
         total_games=len(games),
-        strengths=strengths,
-        weaknesses=weaknesses,
+        estimated_elo=estimate_player_elo(games),
+        win_count=detailed.win_count,
+        loss_count=detailed.loss_count,
+        draw_count=detailed.draw_count,
+        strengths=detailed.strengths,
+        weaknesses=detailed.weaknesses,
         suggestions=suggestions,
+        opening_breakdown=detailed.opening_breakdown,
+        phase_stats=detailed.phase_stats,
+        endgame_subtypes=detailed.endgame_subtypes,
+        tactical_motifs=detailed.tactical_motifs,
+        time_controls=time_controls,
+        habits=habits,
     )

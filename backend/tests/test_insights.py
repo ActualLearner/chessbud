@@ -43,7 +43,9 @@ QUEENS_GAMBIT_WIN_PGN = """[Event "FIDE Candidates 2024"]
 [Opening "Queen's Gambit Declined"]
 [Termination "Normal"]
 
-1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 Nbd7 8. Nf3 Re8 9. O-O c6 10. Qc2 Nf8 11. h3 Ne4 12. Bf4 f5 13. Ne5 Ng6 14. f3 Nxc3 15. bxc3 Nxe5 16. Bxe5 g6 17. e4 dxe4 18. Bc4+ Kf8 19. fxe4 1-0"""
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 Nbd7 8. Nf3 Re8 9. O-O c6
+10. Qc2 Nf8 11. h3 Ne4 12. Bf4 f5 13. Ne5 Ng6 14. f3 Nxc3 15. bxc3 Nxe5 16. Bxe5 g6
+17. e4 dxe4 18. Bc4+ Kf8 19. fxe4 1-0"""
 
 QUEENS_GAMBIT_LOSS_PGN = """[Event "FIDE Candidates 2024"]
 [Site "Toronto CAN"]
@@ -55,7 +57,9 @@ QUEENS_GAMBIT_LOSS_PGN = """[Event "FIDE Candidates 2024"]
 [Opening "Queen's Gambit Declined"]
 [Termination "Normal"]
 
-1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 c6 8. Qc2 Nbd7 9. Nge2 Re8 10. O-O Nf8 11. f3 Ng6 12. Rae1 Be6 13. Kh1 Rc8 14. Qd2 c5 15. dxc5 Bxc5 16. Nd4 h6 17. Nxe6 Rxe6 18. Bxf6 Rxf6 19. Bxg6 Rxg6 20. Nxd5 0-1"""
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 Be7 6. e3 O-O 7. Bd3 c6 8. Qc2 Nbd7 9. Nge2 Re8
+10. O-O Nf8 11. f3 Ng6 12. Rae1 Be6 13. Kh1 Rc8 14. Qd2 c5 15. dxc5 Bxc5 16. Nd4 h6
+17. Nxe6 Rxe6 18. Bxf6 Rxf6 19. Bxg6 Rxg6 20. Nxd5 0-1"""
 
 
 def test_player_with_empty_games_receives_empty_insights_and_low_confidence(
