@@ -9,6 +9,7 @@ import { Scouting } from "./pages/Scouting";
 import { GameReview } from "./pages/GameReview";
 import { PuzzleTrainer } from "./pages/PuzzleTrainer";
 import { OpeningExplorer } from "./pages/OpeningExplorer";
+import { StudyPlan } from "./pages/StudyPlan";
 import { AnalysisBoard } from "./pages/AnalysisBoard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
@@ -25,6 +26,7 @@ function App() {
         <Route path="/scouting" element={<Scouting />} />
         <Route path="/puzzles" element={<PuzzleTrainer />} />
         <Route path="/openings" element={<OpeningExplorer />} />
+        <Route path="/study" element={<StudyPlan />} />
         <Route path="/analysis" element={<AnalysisBoard />} />
         <Route path="/games/:gameId" element={<GameReview />} />
       </Route>

@@ -13,6 +13,7 @@ from backend.puzzles.router import router as puzzles_router
 from backend.scouting.router import router as scouting_router
 from backend.sparring.router import router as sparring_router
 from backend.sparring.router import ws_router as sparring_ws_router
+from backend.study.router import router as study_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -61,6 +62,7 @@ app.include_router(puzzles_router)
 app.include_router(scouting_router)
 app.include_router(sparring_router)
 app.include_router(sparring_ws_router)
+app.include_router(study_router)
 
 
 @app.get("/health")
