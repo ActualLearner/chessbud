@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lightbulb, Lock, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Lightbulb, Lock, Sparkles, CheckCircle2 } from './UI/Icons';
 import { Button } from './UI/Button';
 import { WsHintMessage } from '../types/api';
 

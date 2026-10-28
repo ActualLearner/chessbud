@@ -5,26 +5,29 @@ from typing import Annotated, Any, cast
 
 import chess
 import chess.pgn
-from jose import jwt
 from backend.auth.deps import get_current_player
+from backend.auth.jwt_codec import decode_jwt
 from backend.core import database
 from backend.core.config import settings
 from backend.core.database import get_session
-from backend.data_sources.models import Game, PlayerColor
+from backend.data_sources.models import Game, PlayerColor, estimate_player_elo
 from backend.director.service import director_service
 from backend.engine.service import engine_service
 from backend.insights.engine import compute_insights
 from backend.players.models import Player
 from backend.scouting.models import ScoutingReport
+from backend.sparring.bias import blend_bias
 from backend.sparring.models import (
     CreateSparringSessionRequest,
     CreateSparringSessionResponse,
     HintEvent,
     OpeningDrillInfo,
+    SparringActionRequest,
+    SparringActionResponse,
     SparringMode,
     SparringSession,
+    SparringSessionSummary,
 )
-from backend.sparring.bias import blend_bias
 from backend.sparring.service import save_completed_game
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlmodel import Session, select
@@ -40,36 +43,158 @@ def list_openings() -> list[OpeningDrillInfo]:
             eco="B90",
             name="Sicilian Defense: Najdorf Variation",
             pgn="1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5",
+            category="Sharp Tactical",
+            description="Dynamic asymmetrical structure contesting d4 and b5.",
         ),
         OpeningDrillInfo(
             eco="B12",
             name="Caro-Kann Defense: Advance Variation",
             pgn="1. e4 c6 2. d4 d5 3. e5 Bf5",
+            category="Solid Structural",
+            description="Classical pawn-chain battle focusing on the c5 and f6 breaks.",
         ),
         OpeningDrillInfo(
             eco="C50",
             name="Italian Game: Giuoco Piano",
             pgn="1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5",
+            category="Classical",
+            description="Rapid piece development and central c3-d4 tension.",
         ),
         OpeningDrillInfo(
             eco="C65",
             name="Ruy Lopez: Berlin Defense",
             pgn="1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6",
+            category="Solid Endgame",
+            description="Classical central pressure testing precision in technical positions.",
         ),
         OpeningDrillInfo(
             eco="D30",
             name="Queen's Gambit Declined",
             pgn="1. d4 d5 2. c4 e6",
+            category="Closed Positional",
+            description="Classical central tension around d5, c4, and minority attacks.",
         ),
         OpeningDrillInfo(
             eco="E60",
             name="King's Indian Defense",
             pgn="1. d4 Nf6 2. c4 g6",
+            category="Hypermodern",
+            description="Opposite-wing pawn storms pitting White's c5 against Black's f5.",
         ),
         OpeningDrillInfo(
             eco="C00",
             name="French Defense",
             pgn="1. e4 e6",
+            category="Closed Positional",
+            description="Dark-square blockade and structural counterplay against d4.",
+        ),
+        OpeningDrillInfo(
+            eco="B76",
+            name="Sicilian Defense: Dragon Yugoslav Attack",
+            pgn="1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O",
+            category="Sharp Tactical",
+            description="Opposite-side castling race along the h-file and c-file.",
+        ),
+        OpeningDrillInfo(
+            eco="D02",
+            name="London System",
+            pgn="1. d4 d5 2. Nf3 Nf6 3. Bf4",
+            category="System",
+            description="Solid e4-outpost pyramid setup with flexible middlegame plans.",
+        ),
+        OpeningDrillInfo(
+            eco="C45",
+            name="Scotch Game",
+            pgn="1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4",
+            category="Open Tactical",
+            description="Open central diagonals and early queenside initiative.",
+        ),
+        OpeningDrillInfo(
+            eco="E20",
+            name="Nimzo-Indian Defense",
+            pgn="1. d4 Nf6 2. c4 e6 3. Nc3 Bb4",
+            category="Strategic",
+            description="Control of e4 and structural imbalance on the c-file.",
+        ),
+        OpeningDrillInfo(
+            eco="D10",
+            name="Slav Defense",
+            pgn="1. d4 d5 2. c4 c6",
+            category="Solid Structural",
+            description="Sound c6 support allowing active development of the light-squared bishop.",
+        ),
+        OpeningDrillInfo(
+            eco="A20",
+            name="English Opening: Reversed Sicilian",
+            pgn="1. c4 e5 2. Nc3 Nf6 3. g3",
+            category="Flank Positional",
+            description="Fianchetto pressure down the h1-a8 diagonal with central flexibility.",
+        ),
+        OpeningDrillInfo(
+            eco="C25",
+            name="Vienna Game",
+            pgn="1. e4 e5 2. Nc3 Nf6 3. f4",
+            category="Sharp Tactical",
+            description="Aggressive f4 kingside gambit motifs with sound piece backing.",
+        ),
+        OpeningDrillInfo(
+            eco="B00",
+            name="1. e4 Repertoire Branch (Multi-Variation)",
+            pgn="1. e4",
+            category="Repertoire Branch",
+            is_branch=True,
+            variations=[
+                ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"],
+                ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5"],
+                ["e4", "c5", "Nf3", "d6", "d4", "cxd4"],
+                ["e4", "c6", "d4", "d5", "Nc3", "dxe4"],
+                ["e4", "e6", "d4", "d5", "Nc3", "Bb4"],
+            ],
+            description=(
+                "Drills branching replies against 1.e4: Open, Sicilian, Caro-Kann & French."
+            ),
+        ),
+        OpeningDrillInfo(
+            eco="B20",
+            name="Sicilian Complex Branch (Open & Anti-Sicilians)",
+            pgn="1. e4 c5",
+            category="Repertoire Branch",
+            is_branch=True,
+            variations=[
+                ["e4", "c5", "Nf3", "d6", "d4", "cxd4"],
+                ["e4", "c5", "Nf3", "Nc6", "Bb5", "g6"],
+                ["e4", "c5", "c3", "Nf6", "e5", "Nd5"],
+                ["e4", "c5", "Nc3", "Nc6", "g3", "g6"],
+            ],
+            description="Practices Open Sicilian, Rossolimo, Alapin 2.c3, and Closed setups.",
+        ),
+        OpeningDrillInfo(
+            eco="D06",
+            name="1. d4 Queen's Pawn Branch (QGD / Slav / KID / Nimzo)",
+            pgn="1. d4",
+            category="Repertoire Branch",
+            is_branch=True,
+            variations=[
+                ["d4", "d5", "c4", "e6", "Nc3", "Nf6"],
+                ["d4", "d5", "c4", "c6", "Nf3", "Nf6"],
+                ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7"],
+                ["d4", "Nf6", "c4", "e6", "Nc3", "Bb4"],
+                ["d4", "d5", "Bf4", "Nf6", "e3", "c5"],
+            ],
+            description="Branches across Classical QGD, Slav, King's Indian, Nimzo, and London.",
+        ),
+        OpeningDrillInfo(
+            eco="C78",
+            name="Ruy Lopez: Morphy Defense Branches",
+            pgn="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4",
+            category="Repertoire Branch",
+            is_branch=True,
+            variations=[
+                ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"],
+                ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Nxe4"],
+                ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "b5", "Bb3", "Bc5"],
+            ],
+            description="Trains Closed Spanish, Open Ruy Lopez (Nxe4), and Arkhangelsk branches.",
         ),
     ]
 
@@ -95,17 +220,31 @@ async def create_sparring_session(
     opening_name = request.opening.name if request.opening else None
     opening_pgn = request.opening.pgn if request.opening else None
     initial_pgn: str | None = None
+    validated_fen: str | None = None
+    if request.initial_fen:
+        try:
+            custom_board = chess.Board(request.initial_fen.strip())
+            validated_fen = custom_board.fen()
+            if not opening_pgn:
+                initial_pgn = str(chess.pgn.Game.from_board(custom_board))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid initial_fen position",
+            ) from exc
     if opening_pgn:
         pgn_game = chess.pgn.read_game(io.StringIO(opening_pgn))
         if pgn_game:
             initial_pgn = str(pgn_game)
 
+    player_games = session.exec(select(Game).where(Game.player_id == current_player.id)).all()
+    calibrated_elo = estimate_player_elo(player_games)
+
     weakness_profile: list[dict[str, object]] | None = None
     strength_profile: list[dict[str, object]] | None = None
 
     if request.mode in (SparringMode.weakness_targeting, SparringMode.strength_testing):
-        games = session.exec(select(Game).where(Game.player_id == current_player.id)).all()
-        _, strengths, weaknesses = compute_insights(games)
+        _, strengths, weaknesses = compute_insights(player_games)
 
         if request.mode == SparringMode.weakness_targeting:
             weakness_profile = [
@@ -241,10 +380,13 @@ async def create_sparring_session(
         bias = await director_service.produce_initial_bias(
             mode=str(request.mode),
             pre_game_prompt=request.pre_game_prompt,
-            player_rating=1500 + request.relative_difficulty,
+            player_rating=calibrated_elo + request.relative_difficulty,
             weakness_profile=weakness_profile,
             strength_profile=strength_profile,
         )
+
+    if request.opening and request.opening.variations:
+        bias["opening_variations"] = request.opening.variations
 
     session_difficulty = (
         scouted_elo - 1500
@@ -268,6 +410,7 @@ async def create_sparring_session(
         opening_name=opening_name
         or (str(bias.get("opening_name")) if bias.get("opening_name") else None),
         opening_pgn=opening_pgn,
+        initial_fen=validated_fen,
         pgn=initial_pgn,
         director_bias=json.dumps(bias),
     )
@@ -279,6 +422,43 @@ async def create_sparring_session(
         session_id=sparring_session.id,
         director_bias=bias,
     )
+
+
+def _count_pgn_moves(pgn_text: str | None) -> int:
+    if not pgn_text:
+        return 0
+    pgn_game = chess.pgn.read_game(io.StringIO(pgn_text))
+    if not pgn_game:
+        return 0
+    return sum(1 for _ in pgn_game.mainline_moves())
+
+
+@router.get("/sessions", response_model=list[SparringSessionSummary])
+def list_sparring_sessions(
+    current_player: Annotated[Player, Depends(get_current_player)],
+    session: Annotated[Session, Depends(get_session)],
+) -> list[SparringSessionSummary]:
+    rows = session.exec(
+        select(SparringSession).where(SparringSession.player_id == current_player.id)
+    ).all()
+    ordered = sorted(rows, key=lambda s: s.created_at, reverse=True)
+    return [
+        SparringSessionSummary(
+            id=s.id,
+            mode=s.mode,
+            focus_area=s.focus_area,
+            relative_difficulty=s.relative_difficulty,
+            player_color=s.player_color,
+            scouted_username=s.scouted_username,
+            opening_eco=s.opening_eco,
+            opening_name=s.opening_name,
+            result=s.result,
+            move_count=_count_pgn_moves(s.pgn),
+            created_at=s.created_at,
+            ended_at=s.ended_at,
+        )
+        for s in ordered[:30]
+    ]
 
 
 @router.get("/sessions/{session_id}", response_model=SparringSession)
@@ -300,6 +480,406 @@ def get_sparring_session(
     return res
 
 
+async def _load_board_and_bias(
+    sparring_session: SparringSession,
+) -> tuple[chess.Board, list[str], list[str], dict[str, object]]:
+    board = chess.Board()
+    initial_moves: list[str] = []
+    if sparring_session.pgn:
+        pgn_game = chess.pgn.read_game(io.StringIO(sparring_session.pgn))
+        if pgn_game:
+            board = pgn_game.board()
+            for m in pgn_game.mainline_moves():
+                initial_moves.append(board.san(m))
+                board.push(m)
+    move_history = list(initial_moves)
+
+    bias: dict[str, object]
+    if sparring_session.director_bias:
+        try:
+            parsed_bias = json.loads(sparring_session.director_bias)
+            bias = cast(dict[str, object], parsed_bias) if isinstance(parsed_bias, dict) else {}
+        except Exception:
+            bias = await director_service.produce_initial_bias(
+                mode=str(sparring_session.mode),
+                pre_game_prompt=sparring_session.pre_game_prompt,
+                player_rating=1500 + sparring_session.relative_difficulty,
+            )
+    else:
+        bias = await director_service.produce_initial_bias(
+            mode=str(sparring_session.mode),
+            pre_game_prompt=sparring_session.pre_game_prompt,
+            player_rating=1500 + sparring_session.relative_difficulty,
+        )
+    return board, move_history, initial_moves, bias
+
+
+def _target_elo_from_bias(
+    bias: dict[str, object], sparring_session: SparringSession
+) -> int:
+    raw = bias.get("target_elo")
+    if isinstance(raw, (int, float)) and raw:
+        return int(raw)
+    return 1500 + sparring_session.relative_difficulty
+
+
+def _is_player_turn(board: chess.Board, sparring_session: SparringSession) -> bool:
+    return (
+        board.turn == chess.WHITE and sparring_session.player_color == PlayerColor.white
+    ) or (board.turn == chess.BLACK and sparring_session.player_color == PlayerColor.black)
+
+
+async def _init_session_events(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+    move_history: list[str],
+    initial_moves: list[str],
+    bias: dict[str, object],
+) -> tuple[list[dict[str, object]], bool]:
+    if sparring_session.result:
+        return [
+            {
+                "type": "game_over",
+                "result": sparring_session.result,
+                "reason": "Game ended",
+            }
+        ], True
+
+    events: list[dict[str, object]] = [
+        {
+            "type": "init",
+            "fen": board.fen(),
+            "turn": "white" if board.turn == chess.WHITE else "black",
+            "initial_moves": initial_moves,
+            "opening_name": sparring_session.opening_name,
+            "director_bias": {
+                k: v for k, v in bias.items() if k not in ("_pending_bias", "_blend_factor")
+            },
+            "scouted_username": sparring_session.scouted_username,
+            "mode": sparring_session.mode,
+        }
+    ]
+
+    if not _is_player_turn(board, sparring_session) and not board.is_game_over():
+        engine_san = await engine_service.get_move(
+            board.fen(),
+            target_elo=_target_elo_from_bias(bias, sparring_session),
+            bias=bias,
+            move_history=move_history,
+        )
+        move = board.parse_san(engine_san)
+        canonical_san = board.san(move)
+        board.push(move)
+        move_history.append(canonical_san)
+        pgn_game = chess.pgn.Game.from_board(board)
+        sparring_session.pgn = str(pgn_game)
+        db_session.add(sparring_session)
+        db_session.commit()
+        events.append({"type": "move", "san": canonical_san, "fen": board.fen()})
+
+    return events, False
+
+
+async def _process_move_turn(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+    move_history: list[str],
+    san: object,
+    bias: dict[str, object],
+    pending_bias: dict[str, Any] | None,
+    blend_factor: float,
+    persist_pending: bool = False,
+) -> tuple[
+    list[dict[str, object]],
+    bool,
+    dict[str, object],
+    dict[str, Any] | None,
+    float,
+]:
+    if not isinstance(san, str):
+        return (
+            [{"type": "error", "message": "Missing or invalid SAN move"}],
+            False,
+            bias,
+            pending_bias,
+            blend_factor,
+        )
+
+    try:
+        move = board.parse_san(san)
+    except ValueError:
+        return (
+            [{"type": "error", "message": f"Illegal move: {san}"}],
+            False,
+            bias,
+            pending_bias,
+            blend_factor,
+        )
+
+    canonical_player_san = board.san(move)
+    board.push(move)
+    move_history.append(canonical_player_san)
+    events: list[dict[str, object]] = [
+        {"type": "move", "san": canonical_player_san, "fen": board.fen()}
+    ]
+
+    if board.is_game_over():
+        result = _get_game_result(board)
+        reason = _get_game_over_reason(board)
+        pgn_game = chess.pgn.Game.from_board(board)
+        pgn_game.headers["Result"] = result
+        save_completed_game(db_session, sparring_session, str(pgn_game), result)
+        events.append({"type": "game_over", "result": result, "reason": reason})
+        return events, True, bias, pending_bias, blend_factor
+
+    active_bias: dict[str, Any] = dict(bias)
+    next_bias = dict(bias)
+    next_pending = pending_bias
+    next_blend = blend_factor
+    if next_pending is not None:
+        next_blend = min(1.0, next_blend + 0.25)
+        active_bias = blend_bias(
+            {k: v for k, v in next_bias.items() if not str(k).startswith("_")},
+            next_pending,
+            next_blend,
+        )
+        if next_blend >= 1.0:
+            next_bias = dict(next_pending)
+            next_pending = None
+            next_blend = 0.0
+        to_save: dict[str, Any] = dict(active_bias if next_pending is not None else next_bias)
+        if persist_pending and next_pending is not None:
+            to_save["_pending_bias"] = next_pending
+            to_save["_blend_factor"] = next_blend
+        sparring_session.director_bias = json.dumps(to_save)
+        db_session.add(sparring_session)
+        db_session.commit()
+
+    engine_san = await engine_service.get_move(
+        board.fen(),
+        target_elo=_target_elo_from_bias(cast(dict[str, object], active_bias), sparring_session),
+        bias=active_bias,
+        move_history=move_history,
+    )
+    engine_move = board.parse_san(engine_san)
+    canonical_engine_san = board.san(engine_move)
+    board.push(engine_move)
+    move_history.append(canonical_engine_san)
+    events.append({"type": "move", "san": canonical_engine_san, "fen": board.fen()})
+
+    if board.is_game_over():
+        result = _get_game_result(board)
+        reason = _get_game_over_reason(board)
+        pgn_game = chess.pgn.Game.from_board(board)
+        pgn_game.headers["Result"] = result
+        save_completed_game(db_session, sparring_session, str(pgn_game), result)
+        events.append({"type": "game_over", "result": result, "reason": reason})
+        return events, True, next_bias, next_pending, next_blend
+
+    pgn_game = chess.pgn.Game.from_board(board)
+    sparring_session.pgn = str(pgn_game)
+    db_session.add(sparring_session)
+    db_session.commit()
+    return events, False, next_bias, next_pending, next_blend
+
+
+def _process_resign(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+) -> dict[str, object]:
+    result = "0-1" if sparring_session.player_color == PlayerColor.white else "1-0"
+    pgn_game = chess.pgn.Game.from_board(board)
+    pgn_game.headers["Result"] = result
+    save_completed_game(db_session, sparring_session, str(pgn_game), result)
+    return {"type": "game_over", "result": result, "reason": "Resignation"}
+
+
+async def _process_hint(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+    bias: dict[str, object],
+    req_tier: object,
+    current_ply_delivered_tier: int,
+) -> tuple[int, dict[str, object]]:
+    target_tier: int = (
+        int(cast(int, req_tier)) if req_tier is not None else current_ply_delivered_tier + 1
+    )
+
+    if current_ply_delivered_tier >= 4:
+        return current_ply_delivered_tier, {
+            "type": "hint_unavailable",
+            "reason": "already_at_max",
+        }
+
+    if target_tier != current_ply_delivered_tier + 1:
+        return current_ply_delivered_tier, {
+            "type": "hint_unavailable",
+            "reason": "previous_tier_required",
+        }
+
+    player_rating = _target_elo_from_bias(bias, sparring_session)
+    eval_info: dict[str, object] | None = None
+    if target_tier in (3, 4):
+        eval_info = await engine_service.evaluate_position(board.fen())
+
+    if target_tier == 1:
+        hint_result = await director_service.generate_hint_tier_1(
+            fen=board.fen(),
+            player_rating=player_rating,
+        )
+    elif target_tier == 2:
+        candidate_moves = [board.san(m) for m in list(board.legal_moves)[:10]]
+        hint_result = await director_service.generate_hint_tier_2(
+            fen=board.fen(),
+            player_rating=player_rating,
+            candidate_moves=candidate_moves,
+        )
+    elif target_tier == 3:
+        hint_result = await director_service.generate_hint_tier_3(
+            fen=board.fen(),
+            player_rating=player_rating,
+            evaluation=eval_info,
+        )
+    else:
+        best_san: str | None = None
+        if eval_info:
+            raw_best = eval_info.get("best_move")
+            if raw_best:
+                best_san = str(raw_best)
+        if not best_san:
+            best_san = await engine_service.get_move(board.fen(), target_elo=2500)
+        hint_result = await director_service.generate_hint_tier_4(
+            fen=board.fen(),
+            player_rating=player_rating,
+            evaluation=eval_info,
+            best_move=best_san,
+        )
+
+    hint_event = HintEvent(
+        session_id=sparring_session.id,
+        ply=len(board.move_stack),
+        tier=target_tier,
+    )
+    db_session.add(hint_event)
+    db_session.commit()
+
+    hint_payload: dict[str, object] = {
+        "type": "hint",
+        "tier": target_tier,
+        "text": hint_result.get("text", ""),
+    }
+    if "move" in hint_result:
+        hint_payload["move"] = hint_result["move"]
+    if "justification" in hint_result:
+        hint_payload["justification"] = hint_result["justification"]
+    return target_tier, hint_payload
+
+
+@router.post("/sessions/{session_id}/action", response_model=SparringActionResponse)
+async def post_sparring_action(
+    session_id: uuid.UUID,
+    request: SparringActionRequest,
+    current_player: Annotated[Player, Depends(get_current_player)],
+    db_session: Annotated[Session, Depends(get_session)],
+) -> SparringActionResponse:
+    stmt = select(SparringSession).where(
+        SparringSession.id == session_id,
+        SparringSession.player_id == current_player.id,
+    )
+    sparring_session = db_session.exec(stmt).first()
+    if not sparring_session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sparring session not found",
+        )
+
+    board, move_history, initial_moves, bias = await _load_board_and_bias(sparring_session)
+
+    if request.type == "init":
+        events, _ = await _init_session_events(
+            db_session, sparring_session, board, move_history, initial_moves, bias
+        )
+        return SparringActionResponse(events=events)
+
+    if sparring_session.result:
+        return SparringActionResponse(
+            events=[
+                {
+                    "type": "game_over",
+                    "result": sparring_session.result,
+                    "reason": "Game ended",
+                }
+            ]
+        )
+
+    if request.type == "move":
+        raw_pending = bias.get("_pending_bias")
+        pending_bias = (
+            cast(dict[str, Any], raw_pending) if isinstance(raw_pending, dict) else None
+        )
+        raw_blend = bias.get("_blend_factor", 0.0)
+        blend_factor = float(raw_blend) if isinstance(raw_blend, (int, float)) else 0.0
+        events, _, _, _, _ = await _process_move_turn(
+            db_session,
+            sparring_session,
+            board,
+            move_history,
+            request.san,
+            bias,
+            pending_bias,
+            blend_factor,
+            persist_pending=True,
+        )
+        return SparringActionResponse(events=events)
+
+    if request.type == "resign":
+        return SparringActionResponse(
+            events=[_process_resign(db_session, sparring_session, board)]
+        )
+
+    if request.type == "prompt":
+        if not sparring_session.mid_game_prompting_enabled:
+            return SparringActionResponse(
+                events=[{"type": "error", "message": "mid_game_prompting_disabled"}]
+            )
+        prompt_text = str(request.text or "")
+        clean_bias = {k: v for k, v in bias.items() if not str(k).startswith("_")}
+        new_bias = await director_service.produce_midgame_bias(
+            fen=board.fen(),
+            move_history=move_history,
+            prompt=prompt_text,
+            current_bias=clean_bias,
+        )
+        stored = dict(clean_bias)
+        stored["_pending_bias"] = new_bias
+        stored["_blend_factor"] = 0.0
+        sparring_session.director_bias = json.dumps(stored)
+        db_session.add(sparring_session)
+        db_session.commit()
+        return SparringActionResponse(
+            events=[{"type": "prompt_acknowledged", "text": prompt_text}]
+        )
+
+    if request.type == "hint_request":
+        _, hint_payload = await _process_hint(
+            db_session,
+            sparring_session,
+            board,
+            bias,
+            request.tier,
+            request.current_ply_tier,
+        )
+        return SparringActionResponse(events=[hint_payload])
+
+    return SparringActionResponse(
+        events=[{"type": "error", "message": f"Unknown message type: {request.type}"}]
+    )
+
+
 @ws_router.websocket("/ws/sparring/{session_id}")
 async def websocket_sparring(
     websocket: WebSocket,
@@ -313,8 +893,10 @@ async def websocket_sparring(
 
     if token_str:
         try:
-            payload = jwt.decode(token_str, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-            sub = payload.get("sub")
+            payload = decode_jwt(
+                token_str, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
+            )
+            sub = str(payload.get("sub") or "")
             if not sub:
                 await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid token")
                 return
@@ -334,84 +916,14 @@ async def websocket_sparring(
             await websocket.close()
             return
 
-        # Prepare board
-        board = chess.Board()
-        if sparring_session.pgn:
-            pgn_game = chess.pgn.read_game(io.StringIO(sparring_session.pgn))
-            if pgn_game:
-                board = pgn_game.board()
-                for m in pgn_game.mainline_moves():
-                    board.push(m)
-
-        bias: dict[str, object]
-        if sparring_session.director_bias:
-            try:
-                parsed_bias = json.loads(sparring_session.director_bias)
-                bias = cast(dict[str, object], parsed_bias) if isinstance(parsed_bias, dict) else {}
-            except Exception:
-                bias = await director_service.produce_initial_bias(
-                    mode=str(sparring_session.mode),
-                    pre_game_prompt=sparring_session.pre_game_prompt,
-                    player_rating=1500 + sparring_session.relative_difficulty,
-                )
-        else:
-            bias = await director_service.produce_initial_bias(
-                mode=str(sparring_session.mode),
-                pre_game_prompt=sparring_session.pre_game_prompt,
-                player_rating=1500 + sparring_session.relative_difficulty,
-            )
-
-        if sparring_session.result:
-            await websocket.send_json(
-                {
-                    "type": "game_over",
-                    "result": sparring_session.result,
-                    "reason": "Game ended",
-                }
-            )
-            return
-
-        # Send initial state
-        await websocket.send_json(
-            {
-                "type": "init",
-                "fen": board.fen(),
-                "turn": "white" if board.turn == chess.WHITE else "black",
-                "director_bias": bias,
-                "scouted_username": sparring_session.scouted_username,
-                "mode": sparring_session.mode,
-            }
+        board, move_history, initial_moves, bias = await _load_board_and_bias(sparring_session)
+        init_events, ended = await _init_session_events(
+            db_session, sparring_session, board, move_history, initial_moves, bias
         )
-
-        # If engine plays White and board is at start
-        is_player_turn = (
-            board.turn == chess.WHITE and sparring_session.player_color == PlayerColor.white
-        ) or (board.turn == chess.BLACK and sparring_session.player_color == PlayerColor.black)
-
-        if not is_player_turn and not board.is_game_over():
-            target_elo = (
-                int(cast(int, bias["target_elo"]))
-                if "target_elo" in bias and bias["target_elo"]
-                else (1500 + sparring_session.relative_difficulty)
-            )
-            engine_san = await engine_service.get_move(
-                board.fen(),
-                target_elo=target_elo,
-                bias=bias,
-            )
-            move = board.parse_san(engine_san)
-            board.push(move)
-            pgn_game = chess.pgn.Game.from_board(board)
-            sparring_session.pgn = str(pgn_game)
-            db_session.add(sparring_session)
-            db_session.commit()
-            await websocket.send_json(
-                {
-                    "type": "move",
-                    "san": engine_san,
-                    "fen": board.fen(),
-                }
-            )
+        for ev in init_events:
+            await websocket.send_json(ev)
+        if ended:
+            return
 
         current_ply_delivered_tier: int = 0
         pending_bias: dict[str, Any] | None = None
@@ -423,119 +935,26 @@ async def websocket_sparring(
                 msg_type = data.get("type")
 
                 if msg_type == "move":
-                    san = data.get("san")
-                    if not isinstance(san, str):
-                        await websocket.send_json(
-                            {
-                                "type": "error",
-                                "message": "Missing or invalid SAN move",
-                            }
-                        )
-                        continue
-
-                    try:
-                        move = board.parse_san(san)
-                    except ValueError:
-                        await websocket.send_json(
-                            {
-                                "type": "error",
-                                "message": f"Illegal move: {san}",
-                            }
-                        )
-                        continue
-
-                    board.push(move)
+                    events, move_ended, bias, pending_bias, blend_factor = await _process_move_turn(
+                        db_session,
+                        sparring_session,
+                        board,
+                        move_history,
+                        data.get("san"),
+                        bias,
+                        pending_bias,
+                        blend_factor,
+                        persist_pending=False,
+                    )
                     current_ply_delivered_tier = 0
-                    await websocket.send_json(
-                        {
-                            "type": "move",
-                            "san": san,
-                            "fen": board.fen(),
-                        }
-                    )
-
-                    if board.is_game_over():
-                        result = _get_game_result(board)
-                        reason = _get_game_over_reason(board)
-                        pgn_game = chess.pgn.Game.from_board(board)
-                        pgn_game.headers["Result"] = result
-                        save_completed_game(db_session, sparring_session, str(pgn_game), result)
-                        await websocket.send_json(
-                            {
-                                "type": "game_over",
-                                "result": result,
-                                "reason": reason,
-                            }
-                        )
+                    for ev in events:
+                        await websocket.send_json(ev)
+                    if move_ended:
                         break
-
-                    # Engine move
-                    active_bias = bias
-                    if pending_bias is not None:
-                        blend_factor = min(1.0, blend_factor + 0.25)
-                        active_bias = blend_bias(bias, pending_bias, blend_factor)
-                        if blend_factor >= 1.0:
-                            bias = pending_bias
-                            pending_bias = None
-                            blend_factor = 0.0
-                        sparring_session.director_bias = json.dumps(
-                            active_bias if pending_bias is not None else bias
-                        )
-                        db_session.add(sparring_session)
-                        db_session.commit()
-
-                    target_elo = (
-                        int(cast(int, active_bias["target_elo"]))
-                        if "target_elo" in active_bias and active_bias["target_elo"]
-                        else (1500 + sparring_session.relative_difficulty)
-                    )
-                    engine_san = await engine_service.get_move(
-                        board.fen(),
-                        target_elo=target_elo,
-                        bias=active_bias,
-                    )
-                    engine_move = board.parse_san(engine_san)
-                    board.push(engine_move)
-                    current_ply_delivered_tier = 0
-                    await websocket.send_json(
-                        {
-                            "type": "move",
-                            "san": engine_san,
-                            "fen": board.fen(),
-                        }
-                    )
-
-                    if board.is_game_over():
-                        result = _get_game_result(board)
-                        reason = _get_game_over_reason(board)
-                        pgn_game = chess.pgn.Game.from_board(board)
-                        pgn_game.headers["Result"] = result
-                        save_completed_game(db_session, sparring_session, str(pgn_game), result)
-                        await websocket.send_json(
-                            {
-                                "type": "game_over",
-                                "result": result,
-                                "reason": reason,
-                            }
-                        )
-                        break
-                    else:
-                        pgn_game = chess.pgn.Game.from_board(board)
-                        sparring_session.pgn = str(pgn_game)
-                        db_session.add(sparring_session)
-                        db_session.commit()
 
                 elif msg_type == "resign":
-                    result = "0-1" if sparring_session.player_color == PlayerColor.white else "1-0"
-                    pgn_game = chess.pgn.Game.from_board(board)
-                    pgn_game.headers["Result"] = result
-                    save_completed_game(db_session, sparring_session, str(pgn_game), result)
                     await websocket.send_json(
-                        {
-                            "type": "game_over",
-                            "result": result,
-                            "reason": "Resignation",
-                        }
+                        _process_resign(db_session, sparring_session, board)
                     )
                     break
 
@@ -549,14 +968,12 @@ async def websocket_sparring(
                         )
                         continue
                     prompt_text = str(data.get("text", ""))
-                    move_hist = [board.san(m) for m in board.move_stack]
-                    new_bias = await director_service.produce_midgame_bias(
+                    pending_bias = await director_service.produce_midgame_bias(
                         fen=board.fen(),
-                        move_history=move_hist,
+                        move_history=move_history,
                         prompt=prompt_text,
                         current_bias=bias,
                     )
-                    pending_bias = new_bias
                     blend_factor = 0.0
                     await websocket.send_json(
                         {
@@ -566,90 +983,14 @@ async def websocket_sparring(
                     )
 
                 elif msg_type == "hint_request":
-                    req_tier = data.get("tier")
-                    target_tier: int = (
-                        int(req_tier) if req_tier is not None else current_ply_delivered_tier + 1
+                    current_ply_delivered_tier, hint_payload = await _process_hint(
+                        db_session,
+                        sparring_session,
+                        board,
+                        bias,
+                        data.get("tier"),
+                        current_ply_delivered_tier,
                     )
-
-                    if current_ply_delivered_tier >= 4:
-                        await websocket.send_json(
-                            {
-                                "type": "hint_unavailable",
-                                "reason": "already_at_max",
-                            }
-                        )
-                        continue
-
-                    if target_tier != current_ply_delivered_tier + 1:
-                        await websocket.send_json(
-                            {
-                                "type": "hint_unavailable",
-                                "reason": "previous_tier_required",
-                            }
-                        )
-                        continue
-
-                    player_rating = 1500 + sparring_session.relative_difficulty
-
-                    # Evaluate position for Tier 3 and 4
-                    eval_info: dict[str, object] | None = None
-                    if target_tier in (3, 4):
-                        eval_info = await engine_service.evaluate_position(board.fen())
-
-                    if target_tier == 1:
-                        hint_result = await director_service.generate_hint_tier_1(
-                            fen=board.fen(),
-                            player_rating=player_rating,
-                        )
-                    elif target_tier == 2:
-                        candidate_moves = [board.san(m) for m in list(board.legal_moves)[:10]]
-                        hint_result = await director_service.generate_hint_tier_2(
-                            fen=board.fen(),
-                            player_rating=player_rating,
-                            candidate_moves=candidate_moves,
-                        )
-                    elif target_tier == 3:
-                        hint_result = await director_service.generate_hint_tier_3(
-                            fen=board.fen(),
-                            player_rating=player_rating,
-                            evaluation=eval_info,
-                        )
-                    else:  # target_tier == 4
-                        best_san: str | None = None
-                        if eval_info:
-                            raw_best = eval_info.get("best_move")
-                            if raw_best:
-                                best_san = str(raw_best)
-                        if not best_san:
-                            best_san = await engine_service.get_move(board.fen(), target_elo=2500)
-                        hint_result = await director_service.generate_hint_tier_4(
-                            fen=board.fen(),
-                            player_rating=player_rating,
-                            evaluation=eval_info,
-                            best_move=best_san,
-                        )
-
-                    current_ply_delivered_tier = target_tier
-
-                    # Record HintEvent
-                    hint_event = HintEvent(
-                        session_id=sparring_session.id,
-                        ply=len(board.move_stack),
-                        tier=target_tier,
-                    )
-                    db_session.add(hint_event)
-                    db_session.commit()
-
-                    hint_payload: dict[str, object] = {
-                        "type": "hint",
-                        "tier": target_tier,
-                        "text": hint_result.get("text", ""),
-                    }
-                    if "move" in hint_result:
-                        hint_payload["move"] = hint_result["move"]
-                    if "justification" in hint_result:
-                        hint_payload["justification"] = hint_result["justification"]
-
                     await websocket.send_json(hint_payload)
 
                 else:

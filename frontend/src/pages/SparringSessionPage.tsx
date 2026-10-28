@@ -1,23 +1,43 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Chess } from "chess.js";
-import { Chessboard } from "react-chessboard";
 import { useQuery } from "@tanstack/react-query";
+import { Chess, DEFAULT_FEN } from "../chess";
 import { api } from "../api/client";
-import { Swords, Flag, Lightbulb, Trophy, Sparkles, X } from "lucide-react";
+import { useAuthStore } from "../stores/auth";
+import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
+import { MoveHistory } from "../components/MoveHistory";
+import { HintDrawer } from "../components/HintDrawer";
+import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw } from "../components/UI/Icons";
+import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
-import { motion, AnimatePresence } from "framer-motion";
+import { launchConfetti } from "../utils/confetti";
+import type { WsHintMessage } from "../types/api";
+
+interface TimelinePoint {
+  fen: string;
+  lastMove: { from: string; to: string } | null;
+}
 
 export function SparringSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
+  const token = useAuthStore((s) => s.token);
 
   const gameRef = useRef<Chess>(new Chess());
   const socketRef = useRef<WebSocket | null>(null);
+  const transportRef = useRef<"ws" | "http">("ws");
+  const initReceivedRef = useRef<boolean>(false);
 
-  const [fen, setFen] = useState<string>("start");
-  const [turn, setTurn] = useState<"white" | "black">("white");
+  const [timeline, setTimeline] = useState<TimelinePoint[]>([
+    { fen: DEFAULT_FEN, lastMove: null },
+  ]);
   const [moves, setMoves] = useState<string[]>([]);
+  const [viewPly, setViewPly] = useState<number>(0);
+  const [turn, setTurn] = useState<"white" | "black">("white");
+  const [boardOrientation, setBoardOrientation] = useState<"white" | "black">("white");
+  const [boardTheme, setBoardTheme] = useState<BoardTheme>("walnut");
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(soundEffects.isEnabled());
+
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
   const [result, setResult] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
@@ -28,16 +48,12 @@ export function SparringSessionPage() {
   const [activePrompt, setActivePrompt] = useState<string | null>(null);
 
   // Progressive hints state
-  interface HintItem {
-    tier: number;
-    text: string;
-    move?: string | undefined;
-    justification?: string | undefined;
-  }
   const [currentTier, setCurrentTier] = useState<number>(0);
-  const [hintsHistory, setHintsHistory] = useState<HintItem[]>([]);
+  const [hintsHistory, setHintsHistory] = useState<WsHintMessage[]>([]);
+  const [hintLoading, setHintLoading] = useState<boolean>(false);
+  const [hintSquare, setHintSquare] = useState<string | null>(null);
+  const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
 
-  // Fetch session metadata to know player color, mode, and mid-game prompting setting
   const { data: sessionData } = useQuery({
     queryKey: ["sparring-session", sessionId],
     queryFn: async () => {
@@ -54,132 +70,301 @@ export function SparringSessionPage() {
   const midGamePromptingEnabled = sessionData?.mid_game_prompting_enabled ?? false;
 
   useEffect(() => {
+    setBoardOrientation(playerColor === "black" ? "black" : "white");
+  }, [playerColor]);
+
+  const applyServerEvent = (data: {
+    type: string;
+    fen?: string | undefined;
+    san?: string | undefined;
+    turn?: "white" | "black" | undefined;
+    result?: string | undefined;
+    reason?: string | undefined;
+    message?: string | undefined;
+    text?: string | undefined;
+    tier?: number | undefined;
+    move?: string | undefined;
+    justification?: string | undefined;
+    initial_moves?: string[] | undefined;
+  }) => {
+    if (data.type === "init" && data.fen) {
+      initReceivedRef.current = true;
+      setError(null);
+      if (data.initial_moves && data.initial_moves.length > 0) {
+        const g = new Chess();
+        const pts: TimelinePoint[] = [{ fen: DEFAULT_FEN, lastMove: null }];
+        for (const san of data.initial_moves) {
+          try {
+            const mv = g.move(san);
+            pts.push({ fen: g.fen(), lastMove: { from: mv.from, to: mv.to } });
+          } catch {
+            break;
+          }
+        }
+        gameRef.current = g;
+        setMoves(g.history());
+        setTimeline(pts);
+        setViewPly(pts.length - 1);
+        setTurn(g.turn() === "w" ? "white" : "black");
+      } else {
+        gameRef.current.load(data.fen);
+        setTimeline([{ fen: data.fen, lastMove: null }]);
+        setMoves([]);
+        setViewPly(0);
+        if (data.turn) setTurn(data.turn);
+      }
+    } else if (data.type === "move" && data.fen && data.san) {
+      const sanText = data.san;
+      // Avoid double-pushing player move already optimistically applied before server echo
+      const currentPosKey = gameRef.current.fen().split(" ").slice(0, 2).join(" ");
+      const incomingPosKey = data.fen.split(" ").slice(0, 2).join(" ");
+      if (
+        gameRef.current.history().slice(-1)[0] === sanText &&
+        currentPosKey === incomingPosKey
+      ) {
+        return;
+      }
+
+      let lastMoveInfo: { from: string; to: string } | null = null;
+      try {
+        const res = gameRef.current.move(sanText);
+        lastMoveInfo = { from: res.from, to: res.to };
+      } catch {
+        gameRef.current.load(data.fen);
+      }
+
+      const updatedFen = gameRef.current.fen();
+      setTurn(gameRef.current.turn() === "w" ? "white" : "black");
+      setMoves((prev) => {
+        const next = [...prev, sanText];
+        setViewPly(next.length);
+        return next;
+      });
+      setTimeline((prev) => [...prev, { fen: updatedFen, lastMove: lastMoveInfo }]);
+      setCurrentTier(0);
+      setHintSquare(null);
+      setHintArrow(null);
+      soundEffects.playMove();
+    } else if (data.type === "hint" && typeof data.tier === "number" && data.text) {
+      setHintLoading(false);
+      const safeTier = Math.min(4, Math.max(1, data.tier)) as 1 | 2 | 3 | 4;
+      setCurrentTier(safeTier);
+      const newHint: WsHintMessage = {
+        type: "hint",
+        tier: safeTier,
+        text: data.text,
+        ...(data.move ? { move: data.move } : {}),
+        ...(data.justification ? { justification: data.justification } : {}),
+      };
+      setHintsHistory((prev) => [...prev, newHint]);
+      if (data.move) {
+        highlightHintMove(data.move);
+      }
+      soundEffects.playHint();
+    } else if (data.type === "hint_unavailable") {
+      setHintLoading(false);
+      if (data.reason === "already_at_max") {
+        setError("All 4 hint tiers have already been delivered for this ply.");
+      } else if (data.reason === "previous_tier_required") {
+        setError("You must unlock the previous hint tier first.");
+      }
+    } else if (data.type === "game_over") {
+      setHintLoading(false);
+      setIsGameOver(true);
+      setResult(data.result ?? null);
+      setReason(data.reason ?? null);
+      soundEffects.playGameOver();
+      const playerWon =
+        (playerColor === "white" && data.result === "1-0") ||
+        (playerColor === "black" && data.result === "0-1");
+      if (playerWon) {
+        launchConfetti();
+      }
+    } else if (data.type === "prompt_acknowledged" && data.text) {
+      setActivePrompt(data.text);
+    } else if (data.type === "error") {
+      setHintLoading(false);
+      setError(data.message ?? "An error occurred during sparring.");
+    }
+  };
+
+  const sendHttpAction = async (payload: {
+    type: string;
+    san?: string | null;
+    text?: string | null;
+    tier?: number | null;
+    current_ply_tier?: number;
+  }) => {
+    if (!sessionId) return false;
+    try {
+      const res = await api.POST("/api/sparring/sessions/{session_id}/action", {
+        params: { path: { session_id: sessionId } },
+        body: {
+          type: payload.type,
+          san: payload.san ?? null,
+          text: payload.text ?? null,
+          tier: payload.tier ?? null,
+          current_ply_tier: payload.current_ply_tier ?? 0,
+        },
+      });
+      if (!res.data?.events) {
+        setHintLoading(false);
+        return false;
+      }
+      for (const ev of res.data.events) {
+        applyServerEvent(ev as Parameters<typeof applyServerEvent>[0]);
+      }
+      return true;
+    } catch {
+      setHintLoading(false);
+      return false;
+    }
+  };
+
+  const applyEventRef = useRef(applyServerEvent);
+  applyEventRef.current = applyServerEvent;
+  const sendHttpRef = useRef(sendHttpAction);
+  sendHttpRef.current = sendHttpAction;
+
+  useEffect(() => {
     if (!sessionId) return;
+
+    const state = { cancelled: false };
+    transportRef.current = "ws";
+    initReceivedRef.current = false;
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.host;
-    const ws = new WebSocket(`${protocol}//${host}/ws/sparring/${sessionId}`);
+    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+    const ws = new WebSocket(`${protocol}//${host}/ws/sparring/${sessionId}${qs}`);
     socketRef.current = ws;
+
+    const fallbackToHttp = async () => {
+      if (state.cancelled || initReceivedRef.current || transportRef.current === "http") return;
+      transportRef.current = "http";
+      const ok = await sendHttpRef.current({ type: "init" });
+      if (!ok) {
+        setError("Connection to sparring engine failed.");
+      }
+    };
 
     ws.onmessage = (event: MessageEvent<string>) => {
       try {
-        const data = JSON.parse(event.data) as {
-          type: string;
-          fen?: string;
-          san?: string;
-          turn?: "white" | "black";
-          result?: string;
-          reason?: string;
-          message?: string;
-          text?: string;
-          tier?: number;
-          move?: string;
-          justification?: string;
-        };
-
-        if (data.type === "init" && data.fen) {
-          gameRef.current.load(data.fen);
-          setFen(data.fen);
-          if (data.turn) setTurn(data.turn);
-        } else if (data.type === "move" && data.fen && data.san) {
-          gameRef.current.load(data.fen);
-          setFen(data.fen);
-          setTurn(gameRef.current.turn() === "w" ? "white" : "black");
-          setMoves((prev) => [...prev, data.san as string]);
-          setCurrentTier(0);
-          soundEffects.playMove();
-        } else if (data.type === "hint" && typeof data.tier === "number" && data.text) {
-          setCurrentTier(data.tier);
-          const newHint: HintItem = {
-            tier: data.tier,
-            text: data.text,
-            ...(data.move ? { move: data.move } : {}),
-            ...(data.justification ? { justification: data.justification } : {}),
-          };
-          setHintsHistory((prev) => [...prev, newHint]);
-          soundEffects.playHint();
-        } else if (data.type === "hint_unavailable") {
-          if (data.reason === "already_at_max") {
-            setError("All 4 hint tiers have already been delivered for this ply.");
-          } else if (data.reason === "previous_tier_required") {
-            setError("You must unlock the previous hint tier first.");
-          }
-        } else if (data.type === "game_over") {
-          setIsGameOver(true);
-          setResult(data.result ?? null);
-          setReason(data.reason ?? null);
-          soundEffects.playCheck();
-        } else if (data.type === "prompt_acknowledged" && data.text) {
-          setActivePrompt(data.text);
-        } else if (data.type === "error") {
-          setError(data.message ?? "An error occurred during sparring.");
-        }
+        const data = JSON.parse(event.data) as Parameters<typeof applyServerEvent>[0];
+        applyEventRef.current(data);
       } catch {
+        setHintLoading(false);
         setError("Failed to parse server message.");
       }
     };
 
     ws.onerror = () => {
-      setError("WebSocket connection failed.");
+      void fallbackToHttp();
+    };
+
+    ws.onclose = () => {
+      if (!state.cancelled && !initReceivedRef.current) {
+        void fallbackToHttp();
+      }
     };
 
     return () => {
+      state.cancelled = true;
       ws.close();
     };
-  }, [sessionId]);
+  }, [sessionId, token, playerColor]);
 
-  const handlePieceDrop = (sourceSquare: string, targetSquare: string): boolean => {
-    if (isGameOver) return false;
+  const highlightHintMove = (san: string) => {
+    try {
+      const copy = new Chess(gameRef.current.fen());
+      const res = copy.move(san);
+      setHintSquare(res.to);
+      setHintArrow({ from: res.from, to: res.to, color: "rgba(16, 185, 129, 0.9)" });
+    } catch {
+      setHintSquare(null);
+      setHintArrow(null);
+    }
+  };
 
-    const isPlayerTurn =
-      (turn === "white" && playerColor === "white") ||
-      (turn === "black" && playerColor === "black");
+  const isPlayerTurn =
+    (turn === "white" && playerColor === "white") ||
+    (turn === "black" && playerColor === "black");
 
-    if (!isPlayerTurn) return false;
+  const isViewingLive = viewPly === moves.length;
+  const activePoint = timeline[viewPly] ?? timeline[timeline.length - 1] ?? {
+    fen: DEFAULT_FEN,
+    lastMove: null,
+  };
+
+  const dispatchMessage = (payload: {
+    type: string;
+    san?: string;
+    text?: string;
+    tier?: number;
+    current_ply_tier?: number;
+  }) => {
+    if (transportRef.current === "http") {
+      void sendHttpAction(payload);
+    } else {
+      const wsPayload = {
+        type: payload.type,
+        ...(payload.san !== undefined ? { san: payload.san } : {}),
+        ...(payload.text !== undefined ? { text: payload.text } : {}),
+        ...(payload.tier !== undefined ? { tier: payload.tier } : {}),
+      };
+      socketRef.current?.send(JSON.stringify(wsPayload));
+    }
+  };
+
+  const handleBoardMove = (movePayload: MovePayload) => {
+    if (isGameOver || !isPlayerTurn || !isViewingLive) return;
 
     try {
-      const move = gameRef.current.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: "q",
-      });
-
+      const moveInput: { from: string; to: string; promotion?: string } = {
+        from: movePayload.from,
+        to: movePayload.to,
+      };
+      if (movePayload.promotion) {
+        moveInput.promotion = movePayload.promotion;
+      }
+      const res = gameRef.current.move(moveInput);
       const newFen = gameRef.current.fen();
-      setFen(newFen);
-      setTurn(gameRef.current.turn() === "w" ? "white" : "black");
-      setMoves((prev) => [...prev, move.san]);
-      setCurrentTier(0);
 
-      socketRef.current?.send(
-        JSON.stringify({
-          type: "move",
-          san: move.san,
-        })
-      );
-      soundEffects.playMove();
-      return true;
+      setTurn(gameRef.current.turn() === "w" ? "white" : "black");
+      setMoves((prev) => {
+        const next = [...prev, res.san];
+        setViewPly(next.length);
+        return next;
+      });
+      setTimeline((prev) => [...prev, { fen: newFen, lastMove: { from: res.from, to: res.to } }]);
+      setCurrentTier(0);
+      setHintSquare(null);
+      setHintArrow(null);
+
+      dispatchMessage({
+        type: "move",
+        san: res.san,
+      });
     } catch {
-      return false;
+      setError("Illegal move attempted.");
     }
   };
 
   const handleRequestHint = () => {
     if (isGameOver || currentTier >= 4) return;
     setError(null);
-    socketRef.current?.send(
-      JSON.stringify({
-        type: "hint_request",
-      })
-    );
+    setHintLoading(true);
+    dispatchMessage({
+      type: "hint_request",
+      current_ply_tier: currentTier,
+    });
   };
 
   const handleResign = () => {
     if (isGameOver) return;
-    socketRef.current?.send(
-      JSON.stringify({
-        type: "resign",
-      })
-    );
+    dispatchMessage({
+      type: "resign",
+    });
   };
 
   const handleSendPrompt = (e: React.SyntheticEvent) => {
@@ -187,21 +372,17 @@ export function SparringSessionPage() {
     if (!promptInput.trim() || isGameOver) return;
 
     const trimmed = promptInput.trim();
-    socketRef.current?.send(
-      JSON.stringify({
-        type: "prompt",
-        text: trimmed,
-      })
-    );
+    dispatchMessage({
+      type: "prompt",
+      text: trimmed,
+    });
     setActivePrompt(trimmed);
     setPromptInput("");
   };
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
-
-  const isPlayerTurn =
-    (turn === "white" && playerColor === "white") ||
-    (turn === "black" && playerColor === "black");
+  const handleToggleSound = () => {
+    setSoundEnabled(soundEffects.toggleSound());
+  };
 
   const modeLabel = sessionData?.mode
     ? sessionData.mode
@@ -209,74 +390,34 @@ export function SparringSessionPage() {
         .replace(/\b\w/g, (c) => c.toUpperCase())
     : "Freeform";
 
-  /** Tier → colour tokens (badge bg / text / border) */
-  const tierColors: Record<
-    number,
-    { badge: string; text: string; border: string; bg: string }
-  > = {
-    1: {
-      badge: "bg-amber-500/20 text-amber-300 border-amber-500/30",
-      text: "text-amber-200",
-      border: "border-amber-700/30",
-      bg: "bg-amber-950/20",
-    },
-    2: {
-      badge: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
-      text: "text-yellow-100",
-      border: "border-yellow-800/30",
-      bg: "bg-yellow-950/20",
-    },
-    3: {
-      badge: "bg-orange-500/20 text-orange-300 border-orange-500/30",
-      text: "text-orange-100",
-      border: "border-orange-800/30",
-      bg: "bg-orange-950/20",
-    },
-    4: {
-      badge: "bg-rose-500/20 text-rose-300 border-rose-500/30",
-      text: "text-rose-100",
-      border: "border-rose-800/30",
-      bg: "bg-rose-950/20",
-    },
-  };
-
-  const tierLabels: Record<number, string> = {
-    1: "Principle",
-    2: "Nudge",
-    3: "Situation",
-    4: "Best Move",
-  };
-
-  /** Build paired move rows for the history table */
-  const movePairs: Array<{ idx: number; white: string; black?: string }> = [];
-  for (let i = 0; i < moves.length; i += 2) {
-    const white = moves[i];
-    if (white !== undefined) {
-      const pair: { idx: number; white: string; black?: string } = { idx: i / 2 + 1, white };
-      const black = moves[i + 1];
-      if (black !== undefined) pair.black = black;
-      movePairs.push(pair);
+  const material = useMemo(() => {
+    try {
+      return new Chess(activePoint.fen).materialBalance();
+    } catch {
+      return { white: 0, black: 0, diff: 0 };
     }
-  }
-
-  // ─── JSX ────────────────────────────────────────────────────────────────────
+  }, [activePoint.fen]);
 
   return (
     <div className="min-h-screen bg-[#09090b] sparring-session-page">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
         {/* ── Session Header ───────────────────────────────────────────────── */}
         <header
           className="
-            flex items-center justify-between h-11
+            flex flex-wrap items-center justify-between gap-3 min-h-[48px]
             bg-[#0c0f15]/80 backdrop-blur-sm
             rounded-2xl border border-white/[0.05]
-            px-5 mb-6
+            px-5 py-2.5 mb-6
             session-header
           "
         >
-          {/* Left: mode badge + turn indicator */}
           <div className="flex items-center gap-3 session-meta">
+            <h1 className="text-sm font-bold tracking-tight text-slate-100">
+              Sparring Session
+            </h1>
+
+            <div className="w-px h-4 bg-white/[0.07]" />
+
             <div className="flex items-center gap-1.5">
               <Swords className="w-3.5 h-3.5 text-amber-500" />
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-amber-500/15 text-amber-400 border border-amber-500/25">
@@ -286,8 +427,7 @@ export function SparringSessionPage() {
 
             <div className="w-px h-4 bg-white/[0.07]" />
 
-            {/* Turn indicator */}
-            {!isGameOver && (
+            {!isGameOver ? (
               isPlayerTurn ? (
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -295,33 +435,25 @@ export function SparringSessionPage() {
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-400/80">
-                  {/* Tiny amber spinner */}
-                  <svg
-                    className="w-3 h-3 animate-spin"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                  >
-                    <path
-                      d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <span className="w-2 h-2 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
                   Thinking…
                 </span>
               )
-            )}
-
-            {isGameOver && (
+            ) : (
               <span className="text-[11px] font-medium text-white/40 uppercase tracking-widest">
                 Game Over
               </span>
             )}
           </div>
 
-          {/* Right: focus area + opponent-informed banner */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {sessionData?.opening_name && (
+              <span className="text-[11px] text-slate-400 bg-white/[0.03] px-2.5 py-1 rounded-full border border-white/[0.06]">
+                {sessionData.opening_eco ? `${sessionData.opening_eco}: ` : ""}
+                {sessionData.opening_name}
+              </span>
+            )}
+
             {sessionData?.focus_area && (
               <span className="text-[11px] text-white/40">
                 Focus:{" "}
@@ -335,68 +467,79 @@ export function SparringSessionPage() {
               <div
                 role="status"
                 data-testid="opponent-informed-banner"
-                className="
-                  inline-flex items-center gap-1.5
-                  px-3 py-1 rounded-full
-                  bg-amber-500/10 border border-amber-500/20
-                  text-amber-300 text-[11px] font-semibold
-                "
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] font-semibold"
               >
-                🎯 vs <strong>{sessionData.scouted_username}</strong>
+                vs <strong>{sessionData.scouted_username}</strong>
               </div>
             )}
+
+            <select
+              aria-label="Board theme"
+              value={boardTheme}
+              onChange={(e) => {
+                setBoardTheme(e.target.value as BoardTheme);
+              }}
+              className="bg-[#161b27] border border-white/[0.08] text-[11px] text-slate-300 rounded-lg px-2 py-1 focus:outline-none"
+            >
+              <option value="walnut">Walnut</option>
+              <option value="tournament">Tournament</option>
+              <option value="obsidian">Obsidian</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBoardOrientation((o) => (o === "white" ? "black" : "white"));
+              }}
+              className="p-1.5 rounded-lg border border-white/[0.08] text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] transition"
+              title="Flip Board"
+              aria-label="Flip Board"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              className="p-1.5 rounded-lg border border-white/[0.08] text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] transition"
+              title={soundEnabled ? "Mute Sound" : "Enable Sound"}
+              aria-label={soundEnabled ? "Mute Sound" : "Enable Sound"}
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </header>
 
         {/* ── Error banner ─────────────────────────────────────────────────── */}
-        <AnimatePresence>
-          {error && (
-            <motion.div
+        {error && (
+          <FadeIn>
+            <div
               role="alert"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="
-                flex items-center justify-between gap-3
-                px-4 py-2.5 mb-4 rounded-xl
-                bg-amber-500/8 border border-amber-500/20
-                text-amber-300 text-xs
-                error-message
-              "
+              className="flex items-center justify-between gap-3 px-4 py-2.5 mb-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs error-message"
             >
               <span>{error}</span>
               <button
                 type="button"
-                onClick={() => { setError(null); }}
+                onClick={() => {
+                  setError(null);
+                }}
                 className="shrink-0 p-0.5 rounded-md hover:bg-amber-500/15 text-amber-400/60 hover:text-amber-300 transition"
                 aria-label="Dismiss error"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </FadeIn>
+        )}
 
         {/* ── Game Over Banner ─────────────────────────────────────────────── */}
-        <AnimatePresence>
-          {isGameOver && (
-            <motion.div
+        {isGameOver && (
+          <ScalePop>
+            <div
               role="status"
               data-testid="game-over-banner"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 260, damping: 22 }}
-              className="
-                relative overflow-hidden mb-6
-                rounded-2xl border border-amber-500/20
-                bg-gradient-to-br from-[#110a00] via-[#0c0f15] to-[#09090b]
-                p-6
-                game-over-banner
-              "
+              className="relative overflow-hidden mb-6 rounded-2xl border border-amber-500/20 bg-gradient-to-br from-[#110a00] via-[#0c0f15] to-[#09090b] p-6 game-over-banner"
             >
-              {/* Subtle amber glow line at top */}
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -423,238 +566,123 @@ export function SparringSessionPage() {
                 <div className="flex items-center gap-3 game-over-actions">
                   <button
                     type="button"
-                    className="
-                      px-4 py-2.5 rounded-xl text-xs font-bold
-                      bg-amber-500 hover:bg-amber-400
-                      active:scale-[0.98]
-                      text-[#09090b] shadow-lg shadow-amber-500/20
-                      transition-all
-                      btn-primary
-                    "
-                    onClick={() => { void navigate("/sparring"); }}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-[#09090b] shadow-lg shadow-amber-500/20 transition-all btn-primary"
+                    onClick={() => {
+                      void navigate("/sparring");
+                    }}
                   >
                     New Session
                   </button>
                   <button
                     type="button"
-                    className="
-                      px-4 py-2.5 rounded-xl text-xs font-semibold
-                      border border-white/[0.08] bg-white/[0.03]
-                      hover:bg-white/[0.06] active:scale-[0.98]
-                      text-white/60 hover:text-white/90
-                      transition-all
-                      btn-secondary
-                    "
-                    onClick={() => { void navigate("/"); }}
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.98] text-white/60 hover:text-white/90 transition-all btn-secondary"
+                    onClick={() => {
+                      void navigate("/");
+                    }}
                   >
                     Dashboard
                   </button>
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </ScalePop>
+        )}
 
         {/* ── Main Grid ────────────────────────────────────────────────────── */}
         <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start game-container">
-
           {/* ── Board Column ───────────────────────────────────────────────── */}
-          <div className="lg:col-span-7 flex flex-col items-center">
-            {/*
-              Wooden frame wrapper:
-              Outer ring → dark walnut   (#0c0a08)
-              Inner ring → subtle amber edge
-              Then the board itself with warm squares
-            */}
-            <div
-              className="
-                w-full max-w-[540px]
-                rounded-2xl p-3
-                bg-[#0c0a08]
-                border border-amber-900/20
-                shadow-[0_0_60px_rgba(180,100,20,0.08)]
-                board-wrapper
-              "
-            >
-              {/* Inner inset ring */}
-              <div className="rounded-xl overflow-hidden ring-1 ring-amber-900/30">
-                <Chessboard
-                  position={fen}
-                  onPieceDrop={handlePieceDrop}
-                  boardOrientation={playerColor === "black" ? "black" : "white"}
-                  customDarkSquareStyle={{ backgroundColor: "#3d2b1f" }}
-                  customLightSquareStyle={{ backgroundColor: "#f0d9b5" }}
-                />
-              </div>
+          <div className="lg:col-span-7 flex flex-col items-center space-y-3">
+            <div className="w-full max-w-[540px] flex items-center justify-between text-xs text-slate-400 px-1">
+              <span className="font-mono">
+                {boardOrientation === "white" ? "Black: Director Engine" : "White: Director Engine"}
+              </span>
+              <span className="font-mono text-[11px] text-amber-400/90">
+                {material.diff === 0
+                  ? "Equal material"
+                  : material.diff > 0
+                  ? `White +${String(material.diff)}`
+                  : `Black +${String(Math.abs(material.diff))}`}
+              </span>
             </div>
+
+            <div className="w-full max-w-[540px] rounded-2xl p-3 bg-[#0c0a08] border border-amber-900/20 shadow-[0_0_60px_rgba(180,100,20,0.08)] board-wrapper">
+              <Chessboard
+                fen={activePoint.fen}
+                orientation={boardOrientation}
+                disabled={isGameOver || !isPlayerTurn || !isViewingLive}
+                lastMove={activePoint.lastMove}
+                hintSquare={hintSquare}
+                hintArrow={hintArrow}
+                theme={boardTheme}
+                onMove={handleBoardMove}
+              />
+            </div>
+
+            {!isViewingLive && (
+              <div className="flex items-center gap-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-4 py-2 rounded-xl">
+                <span>
+                  Reviewing ply {viewPly} of {moves.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewPly(moves.length);
+                  }}
+                  className="font-bold underline hover:text-amber-200"
+                >
+                  Jump to Live
+                </button>
+              </div>
+            )}
           </div>
 
           {/* ── Sidebar ────────────────────────────────────────────────────── */}
           <aside className="lg:col-span-5 space-y-4 game-sidebar">
-
             {/* Controls row */}
             <div className="flex items-center gap-2.5 game-controls">
-              {/* Hint button — full width amber gradient */}
               <button
                 type="button"
                 data-testid="hint-button"
-                disabled={isGameOver || currentTier >= 4}
+                disabled={isGameOver || currentTier >= 4 || hintLoading}
                 onClick={handleRequestHint}
-                className="
-                  flex-1 inline-flex items-center justify-center gap-2
-                  py-2.5 px-4 rounded-xl
-                  text-xs font-bold
-                  bg-gradient-to-r from-amber-500 to-amber-600
-                  hover:from-amber-400 hover:to-amber-500
-                  active:scale-[0.98]
-                  text-[#09090b]
-                  shadow-lg shadow-amber-500/15
-                  disabled:opacity-35 disabled:cursor-not-allowed
-                  transition-all
-                  btn-hint
-                "
+                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] text-[#09090b] shadow-lg shadow-amber-500/15 disabled:opacity-35 disabled:cursor-not-allowed transition-all btn-hint"
               >
                 <Lightbulb className="w-4 h-4 shrink-0" />
                 <span>
-                  {currentTier >= 4 ? "Max Hints" : "Request Hint"}
-                </span>
-                {/* Tier progress badge */}
-                <span
-                  className="
-                    ml-0.5 px-1.5 py-0.5 rounded-md
-                    text-[10px] font-semibold
-                    bg-black/20 text-amber-100/80
-                  "
-                >
-                  {currentTier}/4
+                  {currentTier >= 4
+                    ? `Max Hints Reached (${String(currentTier)}/4)`
+                    : `Request Hint (${String(currentTier)}/4)`}
                 </span>
               </button>
 
-              {/* Resign — ghost red */}
               <button
                 type="button"
                 disabled={isGameOver}
                 onClick={handleResign}
-                className="
-                  inline-flex items-center gap-1.5
-                  py-2.5 px-3.5 rounded-xl
-                  text-xs font-semibold
-                  border border-red-500/25 bg-red-500/[0.07]
-                  hover:bg-red-500/15 hover:border-red-500/40
-                  active:scale-[0.98]
-                  text-red-400
-                  disabled:opacity-35 disabled:cursor-not-allowed
-                  transition-all
-                  btn-danger
-                "
+                className="inline-flex items-center gap-1.5 py-2.5 px-3.5 rounded-xl text-xs font-semibold border border-red-500/25 bg-red-500/[0.07] hover:bg-red-500/15 hover:border-red-500/40 active:scale-[0.98] text-red-400 disabled:opacity-35 disabled:cursor-not-allowed transition-all btn-danger"
               >
                 <Flag className="w-3.5 h-3.5" />
                 <span>Resign</span>
               </button>
             </div>
 
-            {/* ── Progressive Hints ──────────────────────────────────────── */}
-            <section
-              aria-label="Progressive Hints"
-              className="
-                bg-[#0f1117] border border-white/[0.06]
-                rounded-2xl p-5 space-y-4
-                hints-section
-              "
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-amber-400/80">
-                  <Lightbulb className="w-3.5 h-3.5" />
-                  Coaching Hints
-                </h3>
-                <span className="text-[11px] font-mono text-white/25">
-                  {currentTier}/4
-                </span>
-              </div>
+            {/* Progressive Hints */}
+            <HintDrawer
+              hints={hintsHistory}
+              currentTier={currentTier}
+              loading={hintLoading}
+              onRequestHint={handleRequestHint}
+              isPlayerTurn={isPlayerTurn && !isGameOver}
+              onSelectMoveSquare={(san) => {
+                highlightHintMove(san);
+              }}
+            />
 
-              {hintsHistory.length === 0 ? (
-                <p className="text-xs text-white/30 italic py-1 no-hints">
-                  No hints yet. Click &ldquo;Request Hint&rdquo; for guidance.
-                </p>
-              ) : (
-                <div
-                  className="space-y-3 max-h-[280px] overflow-y-auto pr-1 hints-list"
-                  data-testid="hints-list"
-                >
-                  <AnimatePresence initial={false}>
-                    {hintsHistory.map((hint, idx) => {
-                      const tcRaw = tierColors[hint.tier] ?? tierColors[1];
-                      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                      const tc = tcRaw!;
-                      return (
-                        <motion.div
-                          key={idx}
-                          initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 300,
-                            damping: 26,
-                            delay: 0.04,
-                          }}
-                          className={`
-                            p-3.5 rounded-xl border space-y-2 text-xs
-                            ${tc.bg} ${tc.border}
-                            hint-card hint-tier-${String(hint.tier)}
-                          `}
-                          data-testid={`hint-tier-${String(hint.tier)}`}
-                        >
-                          {/* Badge row */}
-                          <div className="flex items-center justify-between gap-2 hint-header">
-                            <span
-                              className={`
-                                px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider
-                                border ${tc.badge}
-                                hint-tier-badge
-                              `}
-                            >
-                              Tier {hint.tier}
-                            </span>
-                            <span className="text-[10px] uppercase font-mono text-white/30 hint-type">
-                              {tierLabels[hint.tier] ?? ""}
-                            </span>
-                          </div>
-
-                          {/* Hint body */}
-                          <p className={`leading-relaxed ${tc.text} hint-text`}>
-                            {hint.text}
-                          </p>
-
-                          {hint.move && (
-                            <p className="font-mono text-amber-300 font-semibold hint-move">
-                              <strong>Move:</strong>{" "}
-                              <code className="bg-amber-500/10 px-1 py-0.5 rounded">
-                                {hint.move}
-                              </code>
-                            </p>
-                          )}
-                          {hint.justification && (
-                            <p className="text-white/35 text-[11px] leading-relaxed hint-justification">
-                              {hint.justification}
-                            </p>
-                          )}
-                        </motion.div>
-                      );
-                    })}
-                  </AnimatePresence>
-                </div>
-              )}
-            </section>
-
-            {/* ── Mid-Game Prompting ─────────────────────────────────────── */}
+            {/* Mid-Game Prompting */}
             {midGamePromptingEnabled && !isGameOver && (
               <section
                 aria-label="Mid-Game Prompting"
-                className="
-                  bg-[#0f1117] border border-white/[0.06]
-                  rounded-2xl p-5 space-y-3
-                  mid-game-prompt-section
-                "
+                className="bg-[#0f1117] border border-white/[0.06] rounded-2xl p-5 space-y-3 mid-game-prompt-section"
               >
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-3.5 h-3.5 text-amber-400/70" />
@@ -669,101 +697,52 @@ export function SparringSessionPage() {
 
                 {activePrompt && (
                   <div className="px-3 py-2 rounded-xl bg-amber-500/8 border border-amber-500/20 text-amber-300 text-[11px] active-prompt-badge">
-                    Active:{" "}
-                    <em className="text-amber-200/80">&ldquo;{activePrompt}&rdquo;</em>
+                    Active Steering:{" "}
+                    <em className="text-amber-200/80">"{activePrompt}"</em>
                   </div>
                 )}
 
                 <form
-                  onSubmit={(e) => { handleSendPrompt(e); }}
+                  onSubmit={(e) => {
+                    handleSendPrompt(e);
+                  }}
                   className="flex items-center gap-2 mid-game-prompt-form"
                 >
                   <input
                     type="text"
                     value={promptInput}
-                    onChange={(e) => { setPromptInput(e.target.value); }}
+                    onChange={(e) => {
+                      setPromptInput(e.target.value);
+                    }}
                     placeholder="e.g. Steer toward queenside attack…"
                     aria-label="Mid-game prompt input"
-                    className="
-                      flex-1 rounded-xl
-                      border border-white/[0.07] bg-white/[0.04]
-                      px-3 py-2
-                      text-xs text-white/80 placeholder-white/20
-                      focus:border-amber-500/50 focus:outline-none focus:bg-white/[0.06]
-                      transition
-                    "
+                    className="flex-1 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2 text-xs text-white/80 placeholder-white/20 focus:border-amber-500/50 focus:outline-none focus:bg-white/[0.06] transition"
                   />
                   <button
                     type="submit"
                     disabled={!promptInput.trim()}
-                    className="
-                      shrink-0 px-3 py-2 rounded-xl
-                      bg-amber-500 hover:bg-amber-400
-                      active:scale-[0.98]
-                      text-[#09090b] font-bold text-xs
-                      shadow-md shadow-amber-500/15
-                      disabled:opacity-35 disabled:cursor-not-allowed
-                      transition-all
-                    "
+                    className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-[#09090b] font-bold text-xs shadow-md shadow-amber-500/15 disabled:opacity-35 disabled:cursor-not-allowed transition-all"
                   >
-                    Send
+                    Send Prompt
                   </button>
                 </form>
               </section>
             )}
 
-            {/* ── Move History ───────────────────────────────────────────── */}
-            <div
-              className="
-                bg-[#0f1117] border border-white/[0.06]
-                rounded-2xl p-5 space-y-3
-                move-history
-              "
-            >
-              <h3 className="text-[11px] font-bold uppercase tracking-widest text-white/40">
-                Move History
-              </h3>
-
-              {moves.length === 0 ? (
-                <p className="text-xs text-white/25 italic py-1 no-moves">
-                  No moves played yet.
-                </p>
-              ) : (
-                <div className="max-h-[220px] overflow-y-auto">
-                  <table className="w-full text-xs font-mono moves-list">
-                    <thead>
-                      <tr className="text-[10px] text-white/20 uppercase tracking-widest border-b border-white/[0.05]">
-                        <th className="pb-2 pr-3 text-right w-8 font-medium">#</th>
-                        <th className="pb-2 pr-3 text-left font-medium">White</th>
-                        <th className="pb-2 text-left font-medium">Black</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {movePairs.map((pair, rowIdx) => (
-                        <tr
-                          key={pair.idx}
-                          className={`
-                            move-entry
-                            ${rowIdx % 2 === 0 ? "bg-white/[0.015]" : ""}
-                          `}
-                        >
-                          <td className="py-1 pr-3 text-right text-white/20">
-                            {pair.idx}.
-                          </td>
-                          <td className="py-1 pr-3 text-white/75 hover:text-white transition">
-                            {pair.white}
-                          </td>
-                          <td className="py-1 text-white/55 hover:text-white/80 transition">
-                            {pair.black ?? ""}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+            {/* Move History with ply stepping */}
+            <div className="h-[270px]">
+              <MoveHistory
+                moves={moves}
+                currentPly={viewPly}
+                onSelectPly={(ply) => {
+                  setViewPly(ply);
+                }}
+                onFlipBoard={() => {
+                  setBoardOrientation((o) => (o === "white" ? "black" : "white"));
+                }}
+                pgnText={gameRef.current.pgn()}
+              />
             </div>
-
           </aside>
         </main>
       </div>

@@ -18,7 +18,7 @@ class ScoutingConfidence(enum.StrEnum):
 
 
 class ScoutingReport(SQLModel, table=True):
-    __tablename__ = "scouting_reports"  # type: ignore
+    __tablename__ = "scouting_reports"  # type: ignore[assignment]
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     player_id: uuid.UUID = Field(foreign_key="players.id", index=True)
@@ -63,14 +63,17 @@ class WeaknessItem(SQLModel):
 class HeadToHeadComparison(SQLModel):
     scouted_win_rate: float
     player_win_rate: float
+    draw_rate: float = 0.0
+    total_games: int = 0
     opening_overlap: list[str] = []
-    summary: str
+    summary: str = ""
 
 
 class ScoutingReportDetail(SQLModel):
     scouted_username: str
     scouted_platform: str
     total_games: int
+    confidence_score: str = "low"
     scouted_elo: int = 1500
     repertoire: RepertoireData
     weaknesses: list[WeaknessItem]
@@ -82,3 +85,12 @@ class ScoutingReportResponse(SQLModel):
     report_id: uuid.UUID
     confidence_score: str
     report: dict[str, Any]
+
+
+class ScoutingReportSummary(SQLModel):
+    report_id: uuid.UUID
+    scouted_username: str
+    scouted_platform: str
+    confidence_score: str
+    generated_at: datetime
+    expires_at: datetime

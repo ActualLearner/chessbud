@@ -9,7 +9,7 @@ class PlayerBase(SQLModel):
 
 
 class Player(PlayerBase, table=True):
-    __tablename__ = "players"  # type: ignore
+    __tablename__ = "players"  # type: ignore[assignment]
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     password_hash: str | None = Field(default=None)
@@ -24,7 +24,7 @@ class PlayerPublic(PlayerBase):
 
 
 class OAuthAccount(SQLModel, table=True):
-    __tablename__ = "oauth_accounts"  # type: ignore
+    __tablename__ = "oauth_accounts"  # type: ignore[assignment]
     __table_args__ = (
         UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_user_id"),
     )

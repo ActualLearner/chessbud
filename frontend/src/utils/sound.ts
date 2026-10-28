@@ -6,13 +6,21 @@ class SoundManager {
   private getContext(): AudioContext | null {
     if (!this.enabled) return null;
     if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      this.ctx = new window.AudioContext();
+    const win = window as Window & { webkitAudioContext?: typeof AudioContext };
+    const AudioCtx =
+      typeof window.AudioContext === 'function' ? window.AudioContext : win.webkitAudioContext;
+    if (typeof AudioCtx !== 'function') return null;
+    try {
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+      return this.ctx;
+    } catch {
+      return null;
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
-    return this.ctx;
   }
 
   public toggleSound(): boolean {

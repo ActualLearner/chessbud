@@ -681,8 +681,8 @@ def test_opponent_informed_sparring_session(client: TestClient) -> None:
 
 
 def test_websocket_connect_without_valid_token_is_rejected(client: TestClient) -> None:
-    from starlette.websockets import WebSocketDisconnect
     import pytest
+    from starlette.websockets import WebSocketDisconnect
 
     # 1. Register a player and create a session
     client.post(
@@ -705,9 +705,11 @@ def test_websocket_connect_without_valid_token_is_rejected(client: TestClient) -
     session_id = create_res.json()["session_id"]
 
     # Connecting with an invalid token must be rejected
-    with pytest.raises(WebSocketDisconnect) as exc_info:
-        with client.websocket_connect(f"/ws/sparring/{session_id}?token=invalid.jwt.token"):
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_info,
+        client.websocket_connect(f"/ws/sparring/{session_id}?token=invalid.jwt.token"),
+    ):
+        pass
     assert exc_info.value.code in [1008, 4003, 4001]
 
 
@@ -827,9 +829,10 @@ def test_blend_bias_pure_function() -> None:
 def test_mid_game_prompt_gradual_bias_incorporation(client: TestClient) -> None:
     import json
     from unittest.mock import AsyncMock, patch
-    from sqlmodel import Session, select
+
     from backend.core import database
     from backend.sparring.models import SparringSession
+    from sqlmodel import Session, select
 
     client.post(
         "/api/auth/register",
@@ -859,52 +862,54 @@ def test_mid_game_prompt_gradual_bias_incorporation(client: TestClient) -> None:
         "preferred_files": ["a", "b", "c"],
     }
 
-    with patch(
-        "backend.director.service.DirectorService.produce_midgame_bias",
-        new_callable=AsyncMock,
-        return_value=new_bias_payload,
+    with (
+        patch(
+            "backend.director.service.DirectorService.produce_midgame_bias",
+            new_callable=AsyncMock,
+            return_value=new_bias_payload,
+        ),
+        client.websocket_connect(f"/ws/sparring/{session_id}") as ws,
     ):
-        with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
-            ws.receive_json()  # init
+        ws.receive_json()  # init
 
-            # Send prompt requesting higher Elo aggressive play
-            ws.send_json({"type": "prompt", "text": "Play much stronger and aggressive"})
-            ack = ws.receive_json()
-            assert ack["type"] == "prompt_acknowledged"
+        # Send prompt requesting higher Elo aggressive play
+        ws.send_json({"type": "prompt", "text": "Play much stronger and aggressive"})
+        ack = ws.receive_json()
+        assert ack["type"] == "prompt_acknowledged"
 
-            # Move 1:
-            ws.send_json({"type": "move", "san": "d4"})
+        # Move 1:
+        ws.send_json({"type": "move", "san": "d4"})
+        ws.receive_json()  # echo
+        ws.receive_json()  # engine move
+
+        with Session(database.engine) as db_session:
+            s1 = db_session.exec(
+                select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
+            ).first()
+            assert s1 is not None
+            assert s1.director_bias is not None
+            bias_1 = json.loads(s1.director_bias)
+            # After 1 move: blend factor 0.25 -> target_elo is between 1400 and 1800 (1500)
+            assert bias_1["target_elo"] == 1500
+            assert 1400 < bias_1["target_elo"] < 1800
+
+        # Moves 2, 3, 4
+        moves = ["c4", "Nc3", "e4"]
+        for m in moves:
+            ws.send_json({"type": "move", "san": m})
             ws.receive_json()  # echo
             ws.receive_json()  # engine move
 
-            with Session(database.engine) as db_session:
-                s1 = db_session.exec(
-                    select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
-                ).first()
-                assert s1 is not None
-                assert s1.director_bias is not None
-                bias_1 = json.loads(s1.director_bias)
-                # After 1 move: blend factor 0.25 -> target_elo is between 1400 and 1800 (1500)
-                assert bias_1["target_elo"] == 1500
-                assert 1400 < bias_1["target_elo"] < 1800
-
-            # Moves 2, 3, 4
-            moves = ["c4", "Nc3", "e4"]
-            for m in moves:
-                ws.send_json({"type": "move", "san": m})
-                ws.receive_json()  # echo
-                ws.receive_json()  # engine move
-
-            # After 4 total engine moves: blend factor reaches 1.0, fully applied (1800)
-            with Session(database.engine) as db_session:
-                s4 = db_session.exec(
-                    select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
-                ).first()
-                assert s4 is not None
-                assert s4.director_bias is not None
-                bias_4 = json.loads(s4.director_bias)
-                assert bias_4["target_elo"] == 1800
-                assert bias_4.get("style") == "aggressive"
+        # After 4 total engine moves: blend factor reaches 1.0, fully applied (1800)
+        with Session(database.engine) as db_session:
+            s4 = db_session.exec(
+                select(SparringSession).where(SparringSession.id == uuid.UUID(session_id))
+            ).first()
+            assert s4 is not None
+            assert s4.director_bias is not None
+            bias_4 = json.loads(s4.director_bias)
+            assert bias_4["target_elo"] == 1800
+            assert bias_4.get("style") == "aggressive"
 
 
 

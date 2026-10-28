@@ -2,8 +2,8 @@
 import json
 from typing import Any, cast
 
-from google import genai
 from backend.core.config import settings
+from google import genai
 
 _GEMINI_MODEL = "gemini-2.5-flash"
 
@@ -38,7 +38,9 @@ class DirectorService:
                 "Provide 2-3 concise, highly actionable chess practice suggestions for the Player. "
                 'Format as a JSON array of strings: ["suggestion 1", "suggestion 2"].'
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             if "[" in text and "]" in text:
                 start = text.index("[")
@@ -118,7 +120,9 @@ class DirectorService:
                 "['f', 'g', 'h'] for kingside, or empty list), opening_restrictions (list of str), "
                 "piece_square_bias (dict or empty)."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")
@@ -142,6 +146,7 @@ class DirectorService:
                     for k in (
                         "target_elo",
                         "opening_book",
+                        "opening_variations",
                         "opening_name",
                         "opening_eco",
                         "scouted_username",
@@ -340,7 +345,9 @@ class DirectorService:
                 "preferred_files (e.g. ['a', 'b', 'c'] if queenside, ['f', 'g', 'h'] if kingside, "
                 "or empty), tactical_focus (boolean)."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt_text])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt_text]
+            )
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")
@@ -400,7 +407,9 @@ class DirectorService:
                 f"Provide a chess principle relevant to this position, calibrated as a {calib}. "
                 "Do not name specific moves or pieces. Keep it concise (1-2 sentences)."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_1(player_rating)["text"]}
         except Exception:
@@ -445,7 +454,9 @@ class DirectorService:
                 "Direct attention toward the right type of thinking without naming pieces. "
                 "Point toward board regions or concepts. Keep it concise (1-2 sentences)."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_2()["text"]}
         except Exception:
@@ -481,7 +492,9 @@ class DirectorService:
                 "Describe the specific board situation (which piece is in danger, concrete threat) "
                 "without naming the exact move. Keep it concise (1-2 sentences)."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             return {"text": text if text else self._fallback_hint_tier_3(evaluation)["text"]}
         except Exception:
@@ -522,7 +535,9 @@ class DirectorService:
                 "'justification' (strategic/tactical reasoning), and 'text' "
                 "(formatted as 'Best move: <move>. <justification>')."
             )
-            response = await client.aio.models.generate_content(model=_GEMINI_MODEL, contents=[prompt])
+            response = await client.aio.models.generate_content(
+                model=_GEMINI_MODEL, contents=[prompt]
+            )
             text = str(response.text).strip()
             if "{" in text and "}" in text:
                 start = text.index("{")

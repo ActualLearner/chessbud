@@ -16,6 +16,7 @@ def _register_and_login(client: TestClient) -> str:
 def _make_scouting_report(client: TestClient, token: str) -> str:
     from datetime import UTC, datetime
     from unittest.mock import AsyncMock, patch
+
     from backend.data_sources.models import PlayerColor
     from backend.data_sources.parser import ParsedGameData
 
@@ -64,7 +65,7 @@ class TestOpponentInformedSparring:
         assert "scouting_report_id" in res.json()["detail"].lower()
 
     def test_uses_scouted_elo_as_difficulty(self, client: TestClient) -> None:
-        """Session relative_difficulty is derived from scouted_elo (fixture elo=1650 -> diff=150)."""
+        """Session relative_difficulty derives from scouted_elo (1650 -> diff=150)."""
         token = _register_and_login(client)
         report_id = _make_scouting_report(client, token)
 
@@ -142,9 +143,10 @@ class TestOpponentInformedSparring:
     def test_against_weaknesses_bias_differs_from_against_strengths_bias(
         self, client: TestClient
     ) -> None:
-        """against_weaknesses bias has different opening_book / preferred_files than against_strengths."""
+        """against_weaknesses bias differs in opening_book / preferred_files."""
         import json
         from datetime import UTC, datetime, timedelta
+
         from backend.core import database
         from backend.scouting.models import ScoutingReport
         from sqlmodel import Session
@@ -152,7 +154,7 @@ class TestOpponentInformedSparring:
         token = _register_and_login(client)
         report_id = uuid.uuid4()
 
-        # Seed report with distinct strong opening (Italian, 75% win) and weak opening (Caro-Kann, 20% win)
+        # Seed distinct strong (80% win) and weak (20% win) opening entries
         with Session(database.engine) as db_sess:
             report = ScoutingReport(
                 id=report_id,
@@ -229,7 +231,7 @@ class TestOpponentInformedSparring:
         assert res_weaknesses.status_code == 201
         bias_weaknesses = res_weaknesses.json()["director_bias"]
 
-        # Strengths picked the 80% win rate line (Sicilian: c5), Weaknesses picked 20% (Caro-Kann: c6)
+        # Strengths picked 80% win line (Sicilian: c5); Weaknesses picked 20% (Caro-Kann: c6)
         assert bias_strengths["opening_book"] != bias_weaknesses["opening_book"]
         assert bias_strengths["opening_book"] == ["c5", "d6", "Nf6"]
         assert bias_weaknesses["opening_book"] == ["c6", "d5", "Bf5"]

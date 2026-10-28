@@ -2,15 +2,17 @@ import { useState, useId } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { Search, ShieldAlert, Sparkles, Swords, ArrowRight, User, BookOpen, AlertTriangle } from "lucide-react";
+import { Search, ShieldAlert, Sparkles, Swords, ArrowRight, User, BookOpen, AlertTriangle } from "../components/UI/Icons";
 
 type ScoutingPlatform = components["schemas"]["ScoutingPlatform"];
 
 export interface RepertoireEntry {
   eco: string;
   name: string;
-  count: number;
+  count?: number;
+  frequency?: number;
   win_rate: number;
+  moves?: string[];
 }
 
 export interface RepertoireData {
@@ -29,15 +31,19 @@ export interface WeaknessItem {
 export interface HeadToHeadComparison {
   scouted_win_rate: number;
   player_win_rate: number;
-  draw_rate: number;
-  total_games: number;
+  draw_rate?: number;
+  total_games?: number;
+  opening_overlap?: string[];
+  summary?: string;
 }
 
 export interface ScoutingReportDetail {
   scouted_username: string;
   scouted_platform: ScoutingPlatform;
-  total_scouted_games: number;
-  confidence_score: "low" | "moderate" | "high";
+  total_scouted_games?: number;
+  total_games?: number;
+  scouted_elo?: number;
+  confidence_score?: string;
   repertoire: RepertoireData;
   weaknesses: WeaknessItem[];
   head_to_head: HeadToHeadComparison;
@@ -55,6 +61,47 @@ export function Scouting() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ScoutingReportDetail | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
+  const [savedReports, setSavedReports] = useState<components["schemas"]["ScoutingReportSummary"][]>([]);
+
+  async function handleLoadSavedReports() {
+    try {
+      const res = await api.GET("/api/scouting");
+      if (Array.isArray(res.data)) {
+        setSavedReports(res.data);
+      }
+    } catch {
+      setError("Failed to load recent scouting reports.");
+    }
+  }
+
+  async function loadExistingReport(id: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      const reportRes = await api.GET("/api/scouting/{report_id}", {
+        params: { path: { report_id: id } },
+      });
+      if (!reportRes.data) {
+        setError("Failed to retrieve generated scouting report.");
+        return;
+      }
+      const rawReport = reportRes.data.report as unknown as ScoutingReportDetail;
+      const merged: ScoutingReportDetail = {
+        ...rawReport,
+        confidence_score: (
+          reportRes.data.confidence_score ||
+          rawReport.confidence_score ||
+          "low"
+        ).toLowerCase(),
+      };
+      setReportId(id);
+      setReport(merged);
+    } catch {
+      setError("Failed to retrieve scouting report.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleScout(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -93,7 +140,15 @@ export function Scouting() {
       }
 
       const rawReport = reportRes.data.report as unknown as ScoutingReportDetail;
-      setReport(rawReport);
+      const merged: ScoutingReportDetail = {
+        ...rawReport,
+        confidence_score: (
+          rawReport.confidence_score ||
+          reportRes.data.confidence_score ||
+          "low"
+        ).toLowerCase(),
+      };
+      setReport(merged);
     } catch {
       setError("An unexpected error occurred while scouting.");
     } finally {
@@ -180,6 +235,34 @@ export function Scouting() {
             {error}
           </div>
         )}
+
+        <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void handleLoadSavedReports();
+            }}
+            className="text-xs text-slate-400 hover:text-amber-400 transition underline"
+          >
+            Load Recent Scouting Reports
+          </button>
+          {savedReports.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {savedReports.map((sr) => (
+                <button
+                  key={sr.report_id}
+                  type="button"
+                  onClick={() => {
+                    void loadExistingReport(sr.report_id);
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:border-amber-500/40 text-[11px] text-slate-200 transition"
+                >
+                  {sr.scouted_username} ({sr.scouted_platform})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Generated Report */}
@@ -196,26 +279,27 @@ export function Scouting() {
                   Report: {report.scouted_username}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Analyzed {String(report.total_scouted_games)} recent games on {report.scouted_platform}
+                  Analyzed {String(report.total_scouted_games ?? report.total_games ?? 0)} recent games on {report.scouted_platform}
+                  {report.scouted_elo ? ` • Est. Elo ${String(report.scouted_elo)}` : ""}
                 </p>
               </div>
 
               <div
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold border uppercase tracking-wider ${
-                  report.confidence_score === "high"
+                  (report.confidence_score ?? "low") === "high"
                     ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                    : report.confidence_score === "moderate"
+                    : (report.confidence_score ?? "low") === "moderate"
                     ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
                     : "bg-rose-500/15 text-rose-400 border-rose-500/30"
                 }`}
                 data-testid="confidence-badge"
               >
-                {report.confidence_score.toUpperCase()}
+                {(report.confidence_score ?? "low").toUpperCase()}
               </div>
             </div>
 
             {/* Low Confidence Warning */}
-            {report.confidence_score === "low" && (
+            {(report.confidence_score ?? "low") === "low" && (
               <div
                 role="alert"
                 className="mt-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-3"
@@ -302,8 +386,17 @@ export function Scouting() {
                       {report.repertoire.white.map((entry) => (
                         <tr key={entry.eco + entry.name} className="hover:bg-slate-800/40">
                           <td className="py-2.5 font-mono font-bold text-amber-400">{entry.eco}</td>
-                          <td className="py-2.5 text-slate-200">{entry.name}</td>
-                          <td className="py-2.5 font-mono text-slate-400">{String(entry.count)}</td>
+                          <td className="py-2.5 text-slate-200">
+                            <div>{entry.name}</div>
+                            {entry.moves && entry.moves.length > 0 && (
+                              <div className="text-[10px] font-mono text-slate-400">
+                                {entry.moves.join(" ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 font-mono text-slate-400">
+                            {String(entry.count ?? entry.frequency ?? 0)}
+                          </td>
                           <td className="py-2.5 font-mono font-semibold text-emerald-400">{String(entry.win_rate)}%</td>
                         </tr>
                       ))}
@@ -333,8 +426,17 @@ export function Scouting() {
                       {report.repertoire.black.map((entry) => (
                         <tr key={entry.eco + entry.name} className="hover:bg-slate-800/40">
                           <td className="py-2.5 font-mono font-bold text-amber-400">{entry.eco}</td>
-                          <td className="py-2.5 text-slate-200">{entry.name}</td>
-                          <td className="py-2.5 font-mono text-slate-400">{String(entry.count)}</td>
+                          <td className="py-2.5 text-slate-200">
+                            <div>{entry.name}</div>
+                            {entry.moves && entry.moves.length > 0 && (
+                              <div className="text-[10px] font-mono text-slate-400">
+                                {entry.moves.join(" ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 font-mono text-slate-400">
+                            {String(entry.count ?? entry.frequency ?? 0)}
+                          </td>
                           <td className="py-2.5 font-mono font-semibold text-emerald-400">{String(entry.win_rate)}%</td>
                         </tr>
                       ))}
@@ -389,7 +491,7 @@ export function Scouting() {
 
               <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/90 text-center space-y-1">
                 <div className="text-2xl font-extrabold text-slate-300 font-mono">
-                  {String(report.head_to_head.draw_rate)}%
+                  {String(report.head_to_head.draw_rate ?? 0)}%
                 </div>
                 <div className="text-xs text-slate-400">Draw Rate</div>
               </div>
@@ -403,11 +505,28 @@ export function Scouting() {
 
               <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/90 text-center space-y-1">
                 <div className="text-2xl font-extrabold text-slate-100 font-mono">
-                  {String(report.head_to_head.total_games)}
+                  {String(report.head_to_head.total_games ?? report.total_scouted_games ?? report.total_games ?? 0)}
                 </div>
-                <div className="text-xs text-slate-400">Total Matchups</div>
+                <div className="text-xs text-slate-400">Total Games Analyzed</div>
               </div>
             </div>
+
+            {report.head_to_head.summary && (
+              <p className="text-xs text-slate-300">{report.head_to_head.summary}</p>
+            )}
+            {report.head_to_head.opening_overlap && report.head_to_head.opening_overlap.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-400">Shared Openings:</span>
+                {report.head_to_head.opening_overlap.map((op) => (
+                  <span
+                    key={op}
+                    className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300"
+                  >
+                    {op}
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}

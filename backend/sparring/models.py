@@ -24,10 +24,11 @@ class SparringSessionBase(SQLModel):
     scouting_report_id: uuid.UUID | None = Field(default=None)
     opponent_submode: str | None = Field(default=None)
     scouted_username: str | None = Field(default=None)
+    initial_fen: str | None = Field(default=None)
 
 
 class SparringSession(SparringSessionBase, table=True):
-    __tablename__ = "sparring_sessions"  # type: ignore
+    __tablename__ = "sparring_sessions"  # type: ignore[assignment]
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     player_id: uuid.UUID = Field(foreign_key="players.id", index=True)
@@ -45,6 +46,37 @@ class OpeningDrillInfo(SQLModel):
     eco: str
     name: str
     pgn: str
+    category: str = "Standard"
+    is_branch: bool = False
+    variations: list[list[str]] = Field(default_factory=list)
+    description: str = ""
+
+
+class SparringSessionSummary(SQLModel):
+    id: uuid.UUID
+    mode: SparringMode
+    focus_area: str | None = None
+    relative_difficulty: int
+    player_color: PlayerColor
+    scouted_username: str | None = None
+    opening_eco: str | None = None
+    opening_name: str | None = None
+    result: str | None = None
+    move_count: int = 0
+    created_at: datetime
+    ended_at: datetime | None = None
+
+
+class SparringActionRequest(SQLModel):
+    type: str
+    san: str | None = None
+    text: str | None = None
+    tier: int | None = None
+    current_ply_tier: int = 0
+
+
+class SparringActionResponse(SQLModel):
+    events: list[dict[str, object]]
 
 
 class CreateSparringSessionRequest(SparringSessionBase):
@@ -57,7 +89,7 @@ class CreateSparringSessionResponse(SQLModel):
 
 
 class HintEvent(SQLModel, table=True):
-    __tablename__ = "hint_events"  # type: ignore
+    __tablename__ = "hint_events"  # type: ignore[assignment]
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     session_id: uuid.UUID = Field(foreign_key="sparring_sessions.id", index=True)

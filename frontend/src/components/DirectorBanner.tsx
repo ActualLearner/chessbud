@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bot, Send, Sparkles, Info } from 'lucide-react';
+import { Bot, Send, Sparkles, Info } from './UI/Icons';
 import { Button } from './UI/Button';
 import { Badge } from './UI/Badge';
 import { SparringSession } from '../types/api';
