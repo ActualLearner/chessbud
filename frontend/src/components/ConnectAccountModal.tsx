@@ -1,7 +1,7 @@
 import { useState, type SyntheticEvent } from "react";
 import { api } from "../api/client";
 import { useAuthStore } from "../stores/auth";
-import { Database, X, Sparkles } from "lucide-react";
+import { Database, X, Sparkles } from "./UI/Icons";
 
 interface ConnectAccountModalProps {
   onSuccess?: () => void;

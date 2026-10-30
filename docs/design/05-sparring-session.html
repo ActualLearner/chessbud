@@ -3,135 +3,769 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sparring session — ChessBud</title>
+<title>ChessBud — Sparring Session</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  .session { display: grid; grid-template-columns: minmax(0, 640px) 1fr; gap: 24px; align-items: start; }
-  .captured { font-size: 15px; letter-spacing: 2px; min-height: 20px; }
-  .captured .w { color: hsl(42 14% 82%); }
-  .prompt-log { border-left: 2px solid var(--border-strong); padding-left: 12px; font-size: 13px; color: var(--text-muted); }
-  .prompt-log .you { color: var(--text); font-weight: 600; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+html { color-scheme: dark; }
+
+:root {
+  --bg:     #1a1714;  /* exact warm near-black from ref */
+  --bar:    #201d1a;
+  --text:   #f0ece6;
+  --muted:  rgba(240,236,230,0.48);
+  --faint:  rgba(240,236,230,0.26);
+  --border: rgba(255,255,255,0.07);
+  --amber:  #d4a843;
+  --yellow: #f6c740;  /* chess.com rematch yellow */
+  --sq-l:   #f0d9b5;
+  --sq-d:   #b58863;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ════════════════════════════════════════════════════
+   TOP PLAYER BAR
+════════════════════════════════════════════════════ */
+.pbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 28px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  height: 62px;
+}
+.pbar.bottom {
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+}
+
+.avatar {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: #38302a;
+  border: 1px solid rgba(255,255,255,0.1);
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 15px;
+  color: rgba(255,255,255,0.45);
+  overflow: hidden;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.clock {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.clock.ticking { animation: tick 1s ease-in-out infinite; }
+@keyframes tick { 0%,100%{opacity:1} 45%,55%{opacity:0.6} }
+
+.pinfo { flex-shrink: 0; }
+.pname { font-weight: 600; font-size: 14px; color: var(--text); }
+.psub  { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+.pbar-mid {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.checkmate {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 28px;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.material {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.mat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255,255,255,0.05);
+}
+.mat-adv { color: var(--text); }
+.mat-pieces { font-size: 15px; }
+
+/* ════════════════════════════════════════════════════
+   MAIN CONTENT — 3-column layout
+════════════════════════════════════════════════════ */
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 140px 1fr 220px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ════════════════════════════════════════════════════
+   LEFT SIDEBAR
+════════════════════════════════════════════════════ */
+.lsidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 12px;
+  gap: 0;
+  border-right: 1px solid var(--border);
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.ibtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ibtn:hover { background: rgba(255,255,255,0.05); }
+.ibtn svg {
+  width: 24px; height: 24px;
+  stroke: rgba(255,255,255,0.35);
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s;
+}
+.ibtn:hover svg { stroke: rgba(255,255,255,0.7); }
+.ibtn-lbl {
+  font-size: 10px;
+  color: rgba(255,255,255,0.3);
+  text-align: center;
+  line-height: 1.3;
+  transition: color 0.15s;
+}
+.ibtn:hover .ibtn-lbl { color: rgba(255,255,255,0.6); }
+
+.lsep { width: 40px; height: 1px; background: var(--border); margin: 8px 0 14px; }
+
+.btn-rematch {
+  width: 100%;
+  background: var(--yellow);
+  color: #1a1714;
+  font-weight: 700;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn-rematch:hover  { background: #f9d35a; }
+.btn-rematch:active { transform: scale(0.97); }
+
+.btn-hint {
+  width: 100%;
+  background: transparent;
+  color: var(--amber);
+  border: 1px solid rgba(212,168,67,0.32);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.15s;
+  text-align: center;
+  line-height: 1.35;
+}
+.btn-hint:hover { background: rgba(212,168,67,0.09); }
+
+.btn-resign {
+  width: 100%;
+  background: transparent;
+  color: rgba(220,80,60,0.75);
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 10px;
+  cursor: pointer;
+  margin-top: 4px;
+  transition: background 0.15s, color 0.15s;
+  text-align: center;
+}
+.btn-resign:hover { background: rgba(220,80,60,0.09); color: rgba(220,80,60,1); }
+
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(212,168,67,0.1);
+  border: 1px solid rgba(212,168,67,0.22);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 16px;
+  text-align: center;
+  line-height: 1.4;
+}
+.mdot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+  flex-shrink: 0;
+  animation: mpulse 1.6s ease-in-out infinite;
+}
+@keyframes mpulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+/* ════════════════════════════════════════════════════
+   BOARD AREA
+════════════════════════════════════════════════════ */
+.board-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 12px;
+  overflow: hidden;
+}
+
+.board-wrap { display: flex; flex-direction: column; align-items: flex-start; }
+
+.board-and-ranks { display: flex; gap: 6px; align-items: stretch; }
+
+.rank-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding-bottom: 2px;
+}
+.rlbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--faint);
+  line-height: 1;
+  display: flex; align-items: center;
+  width: 12px;
+  flex: 1;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  /* board size: fill available height with some margin */
+  height: min(calc(100vh - 200px), 56vw);
+  max-height: 520px;
+  aspect-ratio: 1;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+}
+
+.sq {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  /* piece font fills the square */
+  font-size: min(calc((100vh - 200px) / 10), 5.2vw);
+  line-height: 1;
+}
+.sq.l   { background: var(--sq-l); }
+.sq.d   { background: var(--sq-d); }
+.sq.hl  { background: #c9c636; }  /* last-move light */
+.sq.hd  { background: #a4a22a; }  /* last-move dark */
+.sq.red { background: rgba(200,40,40,0.65); }
+
+.wp {
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0,0,0,1), 0 2px 6px rgba(0,0,0,0.7);
+}
+.bp {
+  color: #1c170f;
+  text-shadow: 0 1px 1px rgba(255,255,255,0.1);
+}
+
+/* file labels below board */
+.file-row {
+  display: flex;
+  margin-left: 18px; /* offset for rank col */
+  margin-top: 5px;
+}
+.flbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--faint);
+  text-align: center;
+  flex: 1;
+}
+
+/* ════════════════════════════════════════════════════
+   RIGHT SIDEBAR
+════════════════════════════════════════════════════ */
+.rsidebar {
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  gap: 0;
+}
+
+.slabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.25);
+  margin-bottom: 8px;
+}
+
+/* Move list */
+.moves {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  max-height: 200px;
+  gap: 1px 0;
+}
+.moves::-webkit-scrollbar { width: 3px; }
+.moves::-webkit-scrollbar-track { background: transparent; }
+.moves::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius:2px; }
+
+.mn { color: rgba(255,255,255,0.22); padding: 3px 2px 3px 0; display: flex; align-items: center; }
+.mv {
+  color: rgba(255,255,255,0.72);
+  padding: 3px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex; align-items: center;
+  transition: background 0.1s;
+}
+.mv:hover { background: rgba(255,255,255,0.06); }
+.mv.cur   { background: rgba(212,168,67,0.14); color: var(--amber); font-weight: 600; }
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.score-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; }
+.pgn-dl {
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: none;
+  display: flex; align-items: center; gap: 3px;
+  transition: color 0.15s;
+}
+.pgn-dl:hover { color: var(--text); }
+
+/* Hints */
+.hints { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex-shrink: 0; }
+.hint-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.055);
+}
+.hint-row.open {
+  background: rgba(212,168,67,0.06);
+  border-color: rgba(212,168,67,0.22);
+}
+.hint-row.locked { opacity: 0.4; }
+.hnum {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.06);
+  color: var(--faint);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.hint-row.open .hnum {
+  background: var(--amber);
+  color: #1a1714;
+  border-color: transparent;
+}
+.hbody { flex: 1; min-width: 0; }
+.htier {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.hint-row.open .htier { color: var(--amber); }
+.htext { font-size: 11.5px; color: rgba(255,255,255,0.65); line-height: 1.45; }
+.hlock { color: var(--faint); font-size: 11px; flex-shrink:0; margin-top:1px; }
+
+/* Prompt */
+.prompt-wrap { display: flex; gap: 5px; margin-top: 10px; }
+.prompt-in {
+  flex: 1;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.prompt-in::placeholder { color: rgba(255,255,255,0.2); }
+.prompt-in:focus { border-color: rgba(212,168,67,0.38); }
+.prompt-send {
+  background: var(--amber);
+  color: #1a1714;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.prompt-send:hover { background: #dbb545; }
+
+.rsep { height: 1px; background: var(--border); margin: 12px 0; flex-shrink: 0; }
 </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="index.html"><span class="mark">♞</span>ChessBud</a>
-      <nav class="topnav">
-        <a href="03-dashboard.html">My Profile</a>
-        <a href="04-sparring-setup.html" aria-current="page">Sparring</a>
-        <a href="06-scouting.html">Scouting</a>
-      </nav>
-      <div class="row" style="gap: 8px;">
-        <span class="badge">Freeform · Maia ~1470</span>
-        <button class="btn btn-danger btn-sm">Resign</button>
-      </div>
+
+<!-- ══ TOP PLAYER BAR ═══════════════════════════════ -->
+<div class="pbar">
+  <div class="avatar">K</div>
+  <div class="clock">0:11</div>
+  <div class="pinfo">
+    <div class="pname">Konstantin Mozgovoy</div>
+    <div class="psub">1195 · RUS</div>
+  </div>
+
+  <div class="material">
+    <div class="mat-chip">
+      <span class="mat-adv">+2</span>
+      <span class="mat-pieces">♞♙</span>
+      <span style="font-size:11px;color:rgba(255,255,255,0.35)">2</span>
     </div>
-  </header>
+  </div>
+</div>
 
-  <main class="page container stack">
-    <div class="session">
+<!-- ══ MAIN GAME AREA ═══════════════════════════════ -->
+<div class="main">
 
-      <!-- Board column -->
-      <div class="stack" style="gap: 8px;">
-        <div class="playerbar">
-          <span class="avatar" style="width: 24px; height: 24px; font-size: 11px;">♞</span>
-          <div><div class="name">Maia · Director-briefed</div><div class="sub">~1470 · steers toward rook endgames &amp; clock pressure</div></div>
-          <span class="clock active">08:41</span>
-        </div>
-        <div class="board-frame">
-          <div class="board" aria-label="Current position, white to move">
-            <div class="sq light b">♜</div><div class="sq dark"></div><div class="sq light b">♝</div><div class="sq dark b">♛</div><div class="sq light"></div><div class="sq dark b">♜</div><div class="sq light"></div><div class="sq dark b">♞</div>
-            <div class="sq dark b">♟</div><div class="sq light last b">♟</div><div class="sq dark b">♟</div><div class="sq light"></div><div class="sq dark b">♟</div><div class="sq light b">♟</div><div class="sq dark b">♟</div><div class="sq light b">♟</div>
-            <div class="sq light"></div><div class="sq dark"></div><div class="sq light w">♞</div><div class="sq dark"></div><div class="sq light"></div><div class="sq dark sel w">♗</div><div class="sq light"></div><div class="sq dark"></div>
-            <div class="sq dark"></div><div class="sq light"></div><div class="sq dark w">♙</div><div class="sq light hintsq w">♙</div><div class="sq dark"></div><div class="sq light"></div><div class="sq dark"></div><div class="sq light"></div>
-            <div class="sq light w">♙</div><div class="sq dark"></div><div class="sq light"></div><div class="sq dark"></div><div class="sq light w">♙</div><div class="sq dark"></div><div class="sq light w">♙</div><div class="sq dark"></div>
-            <div class="sq dark"></div><div class="sq light"></div><div class="sq dark w">♙</div><div class="sq light w">♕</div><div class="sq dark"></div><div class="sq light w">♔</div><div class="sq dark"></div><div class="sq light w">♗</div>
-            <div class="sq light w">♙</div><div class="sq dark w">♙</div><div class="sq dark"></div><div class="sq light w">♘</div><div class="sq light"></div><div class="sq dark w">♙</div><div class="sq light w">♖</div><div class="sq dark w">♘</div>
-            <div class="sq dark w">♖</div><div class="sq light"></div><div class="sq light w">♗</div><div class="sq dark"></div><div class="sq light"></div><div class="sq dark"></div><div class="sq light"></div><div class="sq dark w">♔</div>
-          </div>
-        </div>
-        <div class="playerbar">
-          <span class="avatar" style="width: 24px; height: 24px; font-size: 11px;">A</span>
-          <div><div class="name">You</div><div class="sub">Rapid 1420 · <span class="captured"><span class="w">♟♞</span></span></div></div>
-          <span class="clock">09:12</span>
-        </div>
-      </div>
+  <!-- LEFT SIDEBAR -->
+  <div class="lsidebar">
+    <div class="icon-grid">
 
-      <!-- Sidebar column -->
-      <aside class="stack">
-        <!-- Move list -->
-        <div class="movelist" aria-label="Move list">
-          <ol>
-            <li class="no">1.</li><li class="mv">e4</li><li class="mv">c5</li>
-            <li class="no">2.</li><li class="mv">Nf3</li><li class="mv">d6</li>
-            <li class="no">3.</li><li class="mv">d4</li><li class="mv">cxd4</li>
-            <li class="no">4.</li><li class="mv">Nxd4</li><li class="mv">Nf6</li>
-            <li class="no">5.</li><li class="mv">Nc3</li><li class="mv">a6</li>
-            <li class="no">6.</li><li class="mv">Be3</li><li class="mv">e6</li>
-            <li class="no">7.</li><li class="mv">f3</li><li class="mv">b5</li>
-            <li class="no">8.</li><li class="mv cur">g4</li><li class="mv">h6</li>
-          </ol>
-        </div>
+      <!-- New game -->
+      <button class="ibtn">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span class="ibtn-lbl">New<br>game</span>
+      </button>
 
-        <!-- Coach: 4-tier hints (stories 30-36) -->
-        <div class="card stack">
-          <div class="card-head">
-            <h3>Coach</h3>
-            <span class="badge badge-amber">2 of 4 used</span>
-          </div>
-          <div class="hint-tier unlocked"><span class="n">1</span><span><strong>Principle (rated for 1420):</strong> when your king is still in the center, every pawn move on the flank widens the attack against you.</span></div>
-          <div class="hint-tier unlocked"><span class="n">2</span><span>Look at the kingside — one of your pieces there is doing two jobs badly.</span></div>
-          <div class="hint-tier locked"><span class="n">3</span><span>Your f3-pawn is pinned against the king; a knight jump would leave it en prise…</span></div>
-          <div class="hint-tier locked"><span class="n">4</span><span>Best move: <span class="mono">Qd2</span> — unpinning, connecting rooks, keeping Be2 available for defense.</span></div>
-          <button class="btn btn-outline btn-sm">Request Hint 3</button>
-          <p class="hint-text">Hints are calibrated to your rating and this exact position. Requesting a hint is always free — thinking first is just cheaper for your pride.</p>
-        </div>
+      <!-- Settings -->
+      <button class="ibtn">
+        <svg viewBox="0 0 24 24">
+          <line x1="4" y1="6" x2="20" y2="6"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="18" x2="20" y2="18"/>
+          <circle cx="9"  cy="6"  r="2.2" fill="rgba(255,255,255,0.35)" stroke="none"/>
+          <circle cx="16" cy="12" r="2.2" fill="rgba(255,255,255,0.35)" stroke="none"/>
+          <circle cx="11" cy="18" r="2.2" fill="rgba(255,255,255,0.35)" stroke="none"/>
+        </svg>
+        <span class="ibtn-lbl">Settings</span>
+      </button>
 
-        <!-- Mid-game prompting (stories 24-25) -->
-        <div class="card stack">
-          <div class="card-head"><h3>Director</h3><span class="badge badge-accent">Listening</span></div>
-          <div class="prompt-log">
-            <div><span class="you">You, move 6:</span> "stop pushing the kingside, play for the endgame"</div>
-            <div><span class="you">You, move 8:</span> "actually, queenside too if you get the chance"</div>
-          </div>
-          <div class="banner banner-accent">
-            <span class="ico">♟</span>
-            <span>Adjusting gradually — the Director will look for natural queenside chances as they arise.</span>
-          </div>
-          <div class="row">
-            <input class="input" placeholder="Message the AI mid-game…" aria-label="Mid-game prompt">
-            <button class="btn btn-primary">Send</button>
-          </div>
-        </div>
-      </aside>
+      <!-- Flip board -->
+      <button class="ibtn">
+        <svg viewBox="0 0 24 24">
+          <polyline points="1 4 1 10 7 10"/>
+          <polyline points="23 20 23 14 17 14"/>
+          <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/>
+        </svg>
+        <span class="ibtn-lbl">Flip<br>board</span>
+      </button>
+
+      <!-- Share -->
+      <button class="ibtn">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+          <polyline points="16 6 12 2 8 6"/>
+          <line x1="12" y1="2" x2="12" y2="15"/>
+        </svg>
+        <span class="ibtn-lbl">Share<br>game</span>
+      </button>
+
+      <!-- Bug -->
+      <button class="ibtn">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="5"/>
+          <path d="M12 8V5"/>
+          <path d="M5 13H2m20 0h-3"/>
+          <path d="M6.34 6.34 4.22 4.22m13.44 2.12 2.12-2.12"/>
+          <path d="M6.34 19.66 4.22 21.78m13.44-2.12 2.12 2.12"/>
+        </svg>
+        <span class="ibtn-lbl">Report<br>bug</span>
+      </button>
+
+      <!-- Chat -->
+      <button class="ibtn" style="opacity:0.4;cursor:not-allowed">
+        <svg viewBox="0 0 24 24">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span class="ibtn-lbl">Chat<br>(soon)</span>
+      </button>
+
     </div>
 
-    <!-- Post-game preview state -->
-    <section class="section">
-      <h2>After the game</h2>
-      <div class="card stack">
-        <div class="row-between">
-          <div>
-            <h3>Victory · by resignation</h3>
-            <p class="card-sub">38 moves · 24:36 total · the Director held its endgame brief for 92% of the session.</p>
-          </div>
-          <div class="row">
-            <a class="btn btn-outline btn-sm" href="03-dashboard.html">Feed my insights</a>
-            <a class="btn btn-primary btn-sm" href="04-sparring-setup.html">New session</a>
-          </div>
+    <div class="lsep"></div>
+
+    <button class="btn-rematch">Rematch</button>
+    <button class="btn-hint">Request Hint (1/4)</button>
+    <button class="btn-resign">Resign</button>
+
+    <div class="mode-pill">
+      <span class="mdot"></span>
+      Weakness<br>Targeting
+    </div>
+  </div>
+
+  <!-- BOARD AREA -->
+  <div class="board-area">
+    <div class="board-wrap">
+      <div class="board-and-ranks">
+        <!-- Rank numbers -->
+        <div class="rank-col">
+          <span class="rlbl">8</span>
+          <span class="rlbl">7</span>
+          <span class="rlbl">6</span>
+          <span class="rlbl">5</span>
+          <span class="rlbl">4</span>
+          <span class="rlbl">3</span>
+          <span class="rlbl">2</span>
+          <span class="rlbl">1</span>
+        </div>
+
+        <!-- Board -->
+        <div class="board">
+          <!-- Rank 8 -->
+          <div class="sq d"><span class="bp">♜</span></div>
+          <div class="sq l"><span class="bp">♞</span></div>
+          <div class="sq d"><span class="bp">♝</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"><span class="bp">♚</span></div>
+          <div class="sq l"><span class="bp">♝</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="bp">♜</span></div>
+          <!-- Rank 7 -->
+          <div class="sq l"><span class="bp">♟</span></div>
+          <div class="sq d"><span class="bp">♟</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♛</span></div>
+          <div class="sq d"><span class="bp">♟</span></div>
+          <div class="sq l"><span class="bp">♟</span></div>
+          <div class="sq d"><span class="bp">♟</span></div>
+          <!-- Rank 6 -->
+          <div class="sq d"></div>
+          <div class="sq l"></div>
+          <div class="sq d"><span class="bp">♞</span></div>
+          <div class="sq l"><span class="bp">♟</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="bp">♞</span></div>
+          <div class="sq d red"><span class="bp">♟</span></div>
+          <div class="sq l"></div>
+          <!-- Rank 5 -->
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="bp">♟</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <!-- Rank 4 -->
+          <div class="sq d"></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq hl"><span class="wp">♙</span></div>
+          <div class="sq hd"><span class="wp">♕</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♙</span></div>
+          <!-- Rank 3 -->
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♘</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"></div>
+          <div class="sq d"><span class="wp">♘</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <!-- Rank 2 -->
+          <div class="sq d"><span class="wp">♙</span></div>
+          <div class="sq l"><span class="wp">♙</span></div>
+          <div class="sq d"><span class="wp">♙</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♙</span></div>
+          <div class="sq d"><span class="wp">♙</span></div>
+          <div class="sq l"><span class="wp">♙</span></div>
+          <!-- Rank 1 -->
+          <div class="sq l"><span class="wp">♖</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♗</span></div>
+          <div class="sq d"></div>
+          <div class="sq l"><span class="wp">♔</span></div>
+          <div class="sq d"><span class="wp">♗</span></div>
+          <div class="sq l"></div>
+          <div class="sq d"><span class="wp">♖</span></div>
         </div>
       </div>
-    </section>
-  </main>
 
-  <footer class="footer">
-    <div class="container">
-      <span>ChessBud · Sparring session</span>
-      <span class="faint">Hint tiers unlock progressively — the board never leaves this page mid-game</span>
+      <!-- File labels -->
+      <div class="file-row">
+        <span class="flbl">a</span>
+        <span class="flbl">b</span>
+        <span class="flbl">c</span>
+        <span class="flbl">d</span>
+        <span class="flbl">e</span>
+        <span class="flbl">f</span>
+        <span class="flbl">g</span>
+        <span class="flbl">h</span>
+      </div>
     </div>
-  </footer>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div class="rsidebar">
+
+    <div class="slabel">Moves</div>
+    <div class="moves">
+      <span class="mn">1</span><span class="mv">e4</span><span class="mv">c6</span>
+      <span class="mn">2</span><span class="mv">d4</span><span class="mv">d5</span>
+      <span class="mn">3</span><span class="mv">Nc3</span><span class="mv">d:e4</span>
+      <span class="mn">4</span><span class="mv">N:e4</span><span class="mv">Bf5</span>
+      <span class="mn">5</span><span class="mv">Ng3</span><span class="mv">Bg6</span>
+      <span class="mn">6</span><span class="mv">Nf3</span><span class="mv">Nf6</span>
+      <span class="mn">7</span><span class="mv">h4</span><span class="mv">h6</span>
+      <span class="mn">8</span><span class="mv">Ne5</span><span class="mv">Bh7</span>
+      <span class="mn">9</span><span class="mv">Bc4</span><span class="mv">e6</span>
+      <span class="mn">10</span><span class="mv">Qe2</span><span class="mv">Qd4</span>
+      <span class="mn">11</span><span class="mv">Ne:f7†</span><span class="mv">Q:e:f7</span>
+      <span class="mn">12</span><span class="mv">♛:e6+</span><span class="mv">♚g6</span>
+      <span class="mn">13</span><span class="mv cur">♛e:f7×</span><span class="mv"></span>
+    </div>
+
+    <div class="score-row">
+      <span class="score-val">1—0</span>
+      <a class="pgn-dl" href="#">↓ PGN</a>
+    </div>
+
+    <div class="slabel">Director's Hints</div>
+    <div class="hints">
+      <div class="hint-row open">
+        <div class="hnum">1</div>
+        <div class="hbody">
+          <div class="htier">Principle</div>
+          <div class="htext">Strong centre — activate bishops before pushing. Queenside development lags.</div>
+        </div>
+      </div>
+      <div class="hint-row locked">
+        <div class="hnum">2</div>
+        <div class="hbody"><div class="htier">Nudge</div></div>
+        <span class="hlock">🔒</span>
+      </div>
+      <div class="hint-row locked">
+        <div class="hnum">3</div>
+        <div class="hbody"><div class="htier">Situation</div></div>
+        <span class="hlock">🔒</span>
+      </div>
+      <div class="hint-row locked">
+        <div class="hnum">4</div>
+        <div class="hbody"><div class="htier">Best Move</div></div>
+        <span class="hlock">🔒</span>
+      </div>
+    </div>
+
+    <div class="rsep"></div>
+    <div class="slabel">Mid-Game Steering</div>
+    <div class="prompt-wrap">
+      <input class="prompt-in" type="text" placeholder="Steer toward queenside…">
+      <button class="prompt-send">→</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ BOTTOM PLAYER BAR ════════════════════════════ -->
+<div class="pbar bottom">
+  <div class="avatar">D</div>
+  <div class="clock ticking">0:09</div>
+  <div class="pinfo">
+    <div class="pname">Daria Chiltsova</div>
+    <div class="psub">1812 · RUS</div>
+  </div>
+
+  <div class="pbar-mid">
+    <span class="checkmate">Checkmate!</span>
+  </div>
+
+  <div class="material">
+    <div class="mat-chip">
+      <span class="mat-pieces">♟♟♟</span>
+      <span class="mat-adv">+3</span>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>

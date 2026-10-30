@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Sparkles, ExternalLink, ShieldCheck } from "lucide-react";
+import { Sparkles, ExternalLink, ShieldCheck } from "./UI/Icons";
+import { apiBaseUrl } from "../api/client";
 
 export function Footer() {
   return (
@@ -33,7 +34,7 @@ export function Footer() {
                 <ExternalLink className="w-3 h-3 opacity-60" />
               </a>
               <a
-                href="https://chessbud-api.azurewebsites.net/docs"
+                href={`${apiBaseUrl}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-slate-900/80 hover:bg-slate-800 hover:text-slate-100 text-xs font-semibold text-slate-300 transition-colors btn btn-secondary shadow-sm"
@@ -53,6 +54,26 @@ export function Footer() {
               <li>
                 <Link to="/sparring" className="text-slate-400 hover:text-amber-400 transition-colors">
                   AI Sparring
+                </Link>
+              </li>
+              <li>
+                <Link to="/puzzles" className="text-slate-400 hover:text-amber-400 transition-colors">
+                  Tactical Puzzles
+                </Link>
+              </li>
+              <li>
+                <Link to="/study" className="text-slate-400 hover:text-amber-400 transition-colors">
+                  7-Day Study Plan
+                </Link>
+              </li>
+              <li>
+                <Link to="/analysis" className="text-slate-400 hover:text-amber-400 transition-colors">
+                  Analysis Board
+                </Link>
+              </li>
+              <li>
+                <Link to="/openings" className="text-slate-400 hover:text-amber-400 transition-colors">
+                  Opening Explorer
                 </Link>
               </li>
               <li>

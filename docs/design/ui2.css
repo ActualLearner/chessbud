@@ -1,0 +1,77 @@
+/* ============================================================
+   ChessBud — Design System v2  "Editorial Dark"
+   References:
+     - Landing:  endgame-theory editorial (deep near-black, column grid)
+     - Game:     chess.com premium game UI (warm dark, classic board)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;0,14..32,900;1,14..32,400&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  /* ── Page backgrounds ─────────────────────────────────── */
+  --bg:         #131110;   /* warm near-black — pulled from game ref */
+  --bg-game:    #1a1714;   /* slightly lighter warm dark for game page */
+  --surface:    #1f1c1a;
+  --surface-2:  #272320;
+  --surface-3:  #302c29;
+
+  /* ── Borders — almost invisible ──────────────────────── */
+  --border:       rgba(255,255,255,0.07);
+  --border-mid:   rgba(255,255,255,0.11);
+  --border-col:   rgba(255,255,255,0.05); /* column grid lines */
+
+  /* ── Text ─────────────────────────────────────────────── */
+  --text:       #f0ece6;   /* off-white, slight warm tint */
+  --text-muted: #9e9893;
+  --text-faint: #635f5a;
+
+  /* ── Accent — amber/gold, deliberately muted ─────────── */
+  --amber:      hsl(38 55% 58%);
+  --amber-dim:  hsl(38 40% 48%);
+  --amber-soft: hsl(38 55% 58% / .12);
+  --amber-glow: hsl(38 55% 58% / .06);
+
+  /* ── Semantic ─────────────────────────────────────────── */
+  --green:      hsl(142 30% 50%);
+  --green-soft: hsl(142 30% 50% / .12);
+  --red:        hsl(5 45% 60%);
+  --red-soft:   hsl(5 45% 60% / .12);
+
+  /* ── Board — chess.com reference warmth ──────────────── */
+  --sq-light:   #f0d9b5;
+  --sq-dark:    #b58863;
+  --sq-hl:      rgba(246, 246, 105, 0.5);   /* last move highlight */
+  --sq-check:   rgba(220, 40, 40, 0.6);
+
+  /* ── Radii ─────────────────────────────────────────────── */
+  --r-xl: 20px;
+  --r-lg: 14px;
+  --r-md: 10px;
+  --r-sm: 7px;
+  --r-xs: 4px;
+
+  /* ── Motion ───────────────────────────────────────────── */
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --spring: cubic-bezier(.22, 1, .36, 1);
+  --t-fast: 140ms;
+  --t-med:  240ms;
+  --t-slow: 500ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { color-scheme: dark; scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: var(--amber-soft); color: var(--amber); }
+:focus-visible { outline: 2px solid var(--amber-dim); outline-offset: 2px; }
+
+/* ── Board squares ──────────────────────────────────────── */
+.sq-l { background: var(--sq-light); }
+.sq-d { background: var(--sq-dark); }

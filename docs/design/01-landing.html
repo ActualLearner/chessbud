@@ -3,117 +3,591 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ChessBud — Diagnose. Spar. Improve.</title>
+<title>ChessBud — Landing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-  .hero {
-    text-align: center; padding: 88px 0 64px;
-    background:
-      radial-gradient(ellipse 55% 65% at 50% -5%, hsl(130 26% 55% / .10), transparent),
-      linear-gradient(hsl(30 6% 7%), hsl(30 6% 7%));
-  }
-  .hero h1 { font-size: clamp(32px, 5vw, 52px); max-width: 720px; margin: 0 auto; }
-  .hero p { font-size: 17px; max-width: 600px; margin: 20px auto 0; }
-  .hero .cta-row { margin-top: 32px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .loop { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 12px; align-items: stretch; }
-  .loop .arrow { display: grid; place-items: center; color: var(--text-faint); font-size: 20px; }
-  .feat-ico {
-    width: 40px; height: 40px; display: grid; place-items: center;
-    background: var(--accent-soft); color: var(--accent-strong);
-    border: 1px solid var(--border); border-radius: var(--r-sm);
-    font-size: 20px; margin-bottom: 4px;
-  }
-  @media (max-width: 900px) { .loop { grid-template-columns: 1fr; } .loop .arrow { transform: rotate(90deg); } }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow-x: hidden; }
+html { color-scheme: dark; }
+
+body {
+  background: #131110;
+  color: #f0ece6;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ════════════════════════════════════════════════════
+   HERO — full viewport
+════════════════════════════════════════════════════ */
+.hero {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  min-height: 560px;
+  overflow: hidden;
+  background: #131110;
+}
+
+/* Column grid overlay — 4 columns, 3 dividers */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(90deg,
+      transparent calc(25% - 0.5px),
+      rgba(255,255,255,0.05) calc(25% - 0.5px),
+      rgba(255,255,255,0.05) calc(25% + 0.5px),
+      transparent calc(25% + 0.5px)
+    ),
+    linear-gradient(90deg,
+      transparent calc(50% - 0.5px),
+      rgba(255,255,255,0.05) calc(50% - 0.5px),
+      rgba(255,255,255,0.05) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(90deg,
+      transparent calc(75% - 0.5px),
+      rgba(255,255,255,0.05) calc(75% - 0.5px),
+      rgba(255,255,255,0.05) calc(75% + 0.5px),
+      transparent calc(75% + 0.5px)
+    );
+}
+
+/* ── Navbar ─────────────────────────────────────── */
+.nav {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 48px;
+}
+
+.nav-menu {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  color: rgba(255,255,255,0.85);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: rgba(255,255,255,0.85);
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+.nav-cta-circle {
+  width: 28px; height: 28px;
+  border: 1px solid rgba(255,255,255,0.6);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+}
+
+/* ── GIANT background text ──────────────────────── */
+/* Text is behind pieces (z-index 2), pieces are z-index 3 */
+.hero-text {
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  line-height: 0.88;
+  font-weight: 900;
+  /* font-size so that each word bleeds edge-to-edge */
+  font-size: clamp(100px, 16.5vw, 220px);
+  letter-spacing: -0.03em;
+  color: rgba(255,255,255,0.13);
+  padding: 0 44px;
+}
+.hero-text .line1 { display: block; }
+.hero-text .line2 { display: block; margin-top: 0.04em; }
+
+/* ── Chess pieces (PNG/SVG) ─────────────────────── */
+.hero-pieces {
+  position: absolute;
+  /* horizontally centered, slightly right of center like the ref */
+  left: 50%;
+  top: 50%;
+  transform: translate(-18%, -52%);
+  z-index: 3;
+  width: clamp(280px, 38vw, 480px);
+  height: auto;
+  pointer-events: none;
+  animation: floatpieces 7s ease-in-out infinite;
+}
+@keyframes floatpieces {
+  0%, 100% { transform: translate(-18%, -52%); }
+  50%       { transform: translate(-18%, -57%); }
+}
+
+/* ── Bottom-left quote ──────────────────────────── */
+.hero-quote {
+  position: absolute;
+  bottom: 72px;
+  left: 48px;
+  z-index: 4;
+  max-width: 340px;
+}
+.hero-quote p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(255,255,255,0.82);
+  font-weight: 400;
+}
+.hero-quote cite {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-style: normal;
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.04em;
+}
+
+/* ── Bottom-right boxes ─────────────────────────── */
+.hero-boxes {
+  position: absolute;
+  bottom: 60px;
+  right: 48px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hero-box {
+  border: 1px solid rgba(255,255,255,0.22);
+  padding: 18px 26px;
+  width: 200px;
+  cursor: pointer;
+  text-decoration: none;
+  display: block;
+  transition: border-color 0.2s;
+}
+.hero-box:hover { border-color: rgba(255,255,255,0.5); }
+.hero-box span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.72);
+  line-height: 1.5;
+}
+
+/* ── Scroll mouse ───────────────────────────────── */
+.scroll-hint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+}
+.mouse-icon {
+  width: 22px;
+  height: 36px;
+  border: 1.5px solid rgba(255,255,255,0.38);
+  border-radius: 11px;
+  display: flex;
+  justify-content: center;
+  padding-top: 7px;
+}
+.mouse-wheel {
+  width: 3px;
+  height: 7px;
+  background: rgba(255,255,255,0.55);
+  border-radius: 2px;
+  animation: scrollwheel 1.8s ease-in-out infinite;
+}
+@keyframes scrollwheel {
+  0%        { transform: translateY(0); opacity: 0.9; }
+  60%       { transform: translateY(8px); opacity: 0.2; }
+  61%       { transform: translateY(0); opacity: 0; }
+  100%      { opacity: 0.9; }
+}
+
+/* ════════════════════════════════════════════════════
+   SCROLL SECTIONS
+════════════════════════════════════════════════════ */
+.section {
+  position: relative;
+  padding: 110px 48px;
+}
+.section:nth-child(even) { background: #1a1714; }
+
+/* Column lines continue into scroll sections */
+.section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(25% - 0.5px), rgba(255,255,255,0.04) calc(25% - 0.5px), rgba(255,255,255,0.04) calc(25% + 0.5px), transparent calc(25% + 0.5px)),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(255,255,255,0.04) calc(50% - 0.5px), rgba(255,255,255,0.04) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(90deg, transparent calc(75% - 0.5px), rgba(255,255,255,0.04) calc(75% - 0.5px), rgba(255,255,255,0.04) calc(75% + 0.5px), transparent calc(75% + 0.5px));
+}
+
+.sec-inner { position: relative; z-index: 1; }
+
+.sec-num {
+  font-size: clamp(90px, 14vw, 160px);
+  font-weight: 900;
+  color: rgba(255,255,255,0.04);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin-bottom: -16px;
+}
+.sec-heading {
+  font-size: clamp(38px, 5.5vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  color: #f0ece6;
+  margin-bottom: 28px;
+}
+.sec-body {
+  font-size: 16px;
+  line-height: 1.75;
+  color: rgba(240,236,230,0.55);
+  max-width: 440px;
+}
+.sec-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 80px;
+  align-items: center;
+}
+.sec-two-col.flip { direction: rtl; }
+.sec-two-col.flip > * { direction: ltr; }
+
+/* ── Insights card mockup ───────────────────────── */
+.mock-card {
+  background: #1f1c1a;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 24px;
+}
+.mock-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.28);
+  margin-bottom: 22px;
+}
+.mock-row { margin-bottom: 18px; }
+.mock-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: rgba(240,236,230,0.62);
+  margin-bottom: 7px;
+}
+.mock-pct {
+  font-size: 12px;
+  color: hsl(38 52% 58%);
+  font-weight: 600;
+}
+.bar-bg { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.06); }
+.bar { height: 4px; border-radius: 99px; background: hsl(38 52% 55%); }
+
+/* ── Mini board ─────────────────────────────────── */
+.mini-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  max-width: 380px;
+  margin: 0 auto;
+}
+.s { display: flex; align-items: center; justify-content: center; font-size: clamp(18px, 2.8vw, 32px); }
+.s.l { background: #f0d9b5; }
+.s.d { background: #b58863; }
+.s.h { background: #c8c430; }
+.wp { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.4); }
+.bp { color: #1c1410; text-shadow: 0 1px 1px rgba(255,255,255,0.1); }
+
+/* ── Stats + CTA ────────────────────────────────── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+  margin: 56px 0 72px;
+  text-align: center;
+}
+.stat-big {
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: hsl(38 52% 58%);
+  line-height: 1;
+  margin-bottom: 10px;
+}
+.stat-lbl { font-size: 13.5px; color: rgba(240,236,230,0.5); line-height: 1.4; }
+.cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: hsl(38 52% 58%);
+  color: #131110;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 17px 40px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.15s;
+}
+.cta-btn:hover { background: hsl(38 58% 64%); transform: scale(1.02); }
+.sec-center { text-align: center; }
+.sec-center .sec-body { margin: 0 auto; }
+
+/* ── Footer ─────────────────────────────────────── */
+.footer {
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 28px 48px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(255,255,255,0.25);
+}
+.footer a { color: inherit; text-decoration: none; }
+.footer a:hover { color: rgba(255,255,255,0.5); }
 </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="01-landing.html"><span class="mark">♞</span>ChessBud</a>
-      <nav class="topnav">
-        <a href="03-dashboard.html">Insights</a>
-        <a href="04-sparring-setup.html">Sparring</a>
-        <a href="06-scouting.html">Scouting</a>
-      </nav>
-      <div class="row" style="gap: 8px;">
-        <a class="btn btn-ghost btn-sm" href="02-auth.html">Log in</a>
-        <a class="btn btn-primary btn-sm" href="02-auth.html">Sign up free</a>
+
+<!-- ════ HERO ════════════════════════════════════════ -->
+<section class="hero">
+
+  <!-- Navbar -->
+  <nav class="nav">
+    <span class="nav-menu">Menu</span>
+    <a class="nav-cta" href="02-auth.html">
+      <span class="nav-cta-circle">→</span>
+      Play Now
+    </a>
+  </nav>
+
+  <!-- GIANT background headline — behind pieces -->
+  <div class="hero-text" aria-label="ChessBud Sparring">
+    <span class="line1">CHESS</span>
+    <span class="line2">BUD</span>
+  </div>
+
+  <!-- Chess pieces SVG — two pieces, rendered properly -->
+  <svg class="hero-pieces" viewBox="0 0 420 560" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <!-- Queen gradient (left piece, smaller) -->
+      <linearGradient id="qg" x1="0%" y1="0%" x2="30%" y2="100%">
+        <stop offset="0%"  stop-color="#d8d0c4" stop-opacity="0.92"/>
+        <stop offset="60%" stop-color="#a89880" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="#706050" stop-opacity="0.82"/>
+      </linearGradient>
+      <!-- King gradient (right piece, taller) -->
+      <linearGradient id="kg" x1="10%" y1="0%" x2="40%" y2="100%">
+        <stop offset="0%"  stop-color="#e0d8cc" stop-opacity="0.95"/>
+        <stop offset="55%" stop-color="#b8a88c" stop-opacity="0.90"/>
+        <stop offset="100%" stop-color="#786858" stop-opacity="0.85"/>
+      </linearGradient>
+      <!-- Highlight sheen -->
+      <linearGradient id="sh" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%"  stop-color="#fff" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="shadow" x="-20%" y="-10%" width="160%" height="140%">
+        <feDropShadow dx="6" dy="16" stdDeviation="16" flood-color="#000" flood-opacity="0.55"/>
+      </filter>
+    </defs>
+
+    <!-- ── QUEEN (left, shorter) ── -->
+    <g transform="translate(30, 60) scale(0.78)" filter="url(#shadow)">
+      <!-- Base -->
+      <ellipse cx="100" cy="430" rx="68" ry="14" fill="url(#qg)" opacity="0.7"/>
+      <rect x="34" y="414" width="132" height="18" rx="7" fill="url(#qg)"/>
+      <!-- Body -->
+      <path d="
+        M42,432 Q30,426 32,416 L38,396 L48,368
+        Q54,350 70,344 L70,300
+        Q62,286 60,268 L60,250
+        Q68,238 72,226 L72,206
+        Q64,194 62,180 L62,164
+        Q72,150 84,146 L84,136
+        Q78,128 76,118 L80,112
+        Q92,106 100,106 Q108,106 120,112
+        L124,118 Q122,128 116,136 L116,146
+        Q128,150 138,164 L138,180
+        Q136,194 128,206 L128,226
+        Q132,238 140,250 L140,268
+        Q138,286 130,300 L130,344
+        Q146,350 152,368 L162,396 L168,416
+        Q170,426 158,432 Z
+      " fill="url(#qg)"/>
+      <!-- Crown ring -->
+      <rect x="62" y="102" width="76" height="14" rx="6" fill="url(#qg)"/>
+      <!-- Crown balls -->
+      <circle cx="74"  cy="90" r="11" fill="url(#qg)"/>
+      <circle cx="100" cy="84" r="11" fill="url(#qg)"/>
+      <circle cx="126" cy="90" r="11" fill="url(#qg)"/>
+      <!-- Sheen -->
+      <ellipse cx="88" cy="240" rx="22" ry="100" fill="url(#sh)" opacity="0.5"/>
+    </g>
+
+    <!-- ── KING (right, taller) ── -->
+    <g transform="translate(175, 0)" filter="url(#shadow)">
+      <!-- Base -->
+      <ellipse cx="110" cy="494" rx="74" ry="16" fill="url(#kg)" opacity="0.65"/>
+      <rect x="38" y="476" width="144" height="20" rx="8" fill="url(#kg)"/>
+      <!-- Body -->
+      <path d="
+        M46,496 Q32,490 34,478 L42,456 L52,424
+        Q60,402 76,394 L76,342
+        Q68,324 66,302 L66,280
+        Q74,264 80,248 L80,224
+        Q70,208 68,190 L68,170
+        Q80,152 94,146 L94,134
+        Q86,124 84,112 L88,104
+        Q102,96 110,96 Q118,96 132,104
+        L136,112 Q134,124 126,134 L126,146
+        Q140,152 152,170 L152,190
+        Q150,208 140,224 L140,248
+        Q146,264 154,280 L154,302
+        Q152,324 144,342 L144,394
+        Q160,402 168,424 L178,456 L186,478
+        Q188,490 174,496 Z
+      " fill="url(#kg)"/>
+      <!-- Crown ring -->
+      <rect x="68" y="92" width="84" height="15" rx="6" fill="url(#kg)"/>
+      <!-- Cross vertical -->
+      <rect x="105" y="48" width="10" height="50" rx="4" fill="url(#kg)"/>
+      <!-- Cross horizontal -->
+      <rect x="88"  y="64" width="44" height="10" rx="4" fill="url(#kg)"/>
+      <!-- Top orb -->
+      <circle cx="110" cy="42" r="10" fill="url(#kg)"/>
+      <!-- Sheen -->
+      <ellipse cx="95" cy="280" rx="24" ry="110" fill="url(#sh)" opacity="0.45"/>
+    </g>
+  </svg>
+
+  <!-- Bottom-left quote -->
+  <div class="hero-quote">
+    <p>Openings teach you openings. Endgames<br>teach you chess!</p>
+    <cite>Stephan Gerzadowicz</cite>
+  </div>
+
+  <!-- Bottom-right category boxes -->
+  <div class="hero-boxes">
+    <a class="hero-box" href="04-sparring-setup.html">
+      <span>AI Director</span>
+      <span>Sparring</span>
+    </a>
+    <a class="hero-box" href="06-scouting.html">
+      <span>Opponent</span>
+      <span>Scouting</span>
+    </a>
+  </div>
+
+  <!-- Mouse scroll indicator -->
+  <div class="scroll-hint" aria-hidden="true">
+    <div class="mouse-icon">
+      <div class="mouse-wheel"></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ════ SECTION 2 ════════════════════════════════════ -->
+<section class="section">
+  <div class="sec-inner">
+    <div class="sec-two-col">
+      <div>
+        <div class="sec-num">01</div>
+        <h2 class="sec-heading">Your Weakness,<br>Weaponized.</h2>
+        <p class="sec-body">Connect Chess.com or Lichess. ChessBud analyses your real game history and builds a precise Profile of every pattern you consistently misplay.</p>
+      </div>
+      <div class="mock-card">
+        <div class="mock-title">Insights · Weakness Profile</div>
+        <div class="mock-row">
+          <div class="mock-label"><span>Endgame technique</span><span class="mock-pct">34% loss</span></div>
+          <div class="bar-bg"><div class="bar" style="width:68%"></div></div>
+        </div>
+        <div class="mock-row">
+          <div class="mock-label"><span>Tactical patterns</span><span class="mock-pct">28% miss</span></div>
+          <div class="bar-bg"><div class="bar" style="width:56%"></div></div>
+        </div>
+        <div class="mock-row">
+          <div class="mock-label"><span>Opening prep</span><span class="mock-pct">19% deviate</span></div>
+          <div class="bar-bg"><div class="bar" style="width:38%"></div></div>
+        </div>
+        <div class="mock-row">
+          <div class="mock-label"><span>Time management</span><span class="mock-pct">12% blunder</span></div>
+          <div class="bar-bg"><div class="bar" style="width:24%"></div></div>
+        </div>
       </div>
     </div>
-  </header>
+  </div>
+</section>
 
-  <section class="hero container">
-    <span class="badge badge-accent"><span class="dot"></span>Human-like AI · not engine play</span>
-    <h1 style="margin-top: 16px;">Know where you leak rating. Then spar against it.</h1>
-    <p>ChessBud imports your Chess.com and Lichess history, shows exactly where you're losing
-       points, and puts you across the board from a human-like AI briefed on your blind spots —
-       or your next opponent's.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary btn-lg" href="02-auth.html">Start free — connect your games</a>
-      <a class="btn btn-outline btn-lg" href="03-dashboard.html">See a sample report</a>
-    </div>
-    <p class="faint" style="margin-top: 16px;">Free during V1 · Only public data is used · No platform passwords, ever</p>
-  </section>
-
-  <main class="container stack">
-    <section class="section">
-      <h2 style="text-align: center; margin-bottom: 24px;">A closed loop, not another puzzle app</h2>
-      <div class="loop">
-        <div class="card">
-          <div class="feat-ico">◎</div>
-          <h3>1 · Diagnose</h3>
-          <p class="card-sub">Every imported game is analyzed across openings, tactics, endgames, time management and piece safety. Strengths count too — this isn't a bug report.</p>
-        </div>
-        <div class="arrow">→</div>
-        <div class="card">
-          <div class="feat-ico">⚔</div>
-          <h3>2 · Spar</h3>
-          <p class="card-sub">One click from any weakness to a session where the AI steers the game straight into it. Steerable mid-game with plain language.</p>
-        </div>
-        <div class="arrow">→</div>
-        <div class="card">
-          <div class="feat-ico">♟</div>
-          <h3>3 · Improve</h3>
-          <p class="card-sub">A 4-tier hint coach teaches you to reason, not memorize. Platform games feed back into your insights automatically.</p>
-        </div>
+<!-- ════ SECTION 3 ════════════════════════════════════ -->
+<section class="section">
+  <div class="sec-inner">
+    <div class="sec-two-col flip">
+      <div>
+        <div class="sec-num">02</div>
+        <h2 class="sec-heading">Spar The<br>Director.</h2>
+        <p class="sec-body">The Director reads your Profile and briefs Stockfish to steer every game into your exact weak spots. Four modes: Freeform, Weakness Targeting, Strength Testing, Opening Drill.</p>
       </div>
-    </section>
-
-    <section class="section">
-      <h2 style="text-align: center; margin-bottom: 24px;">What's inside</h2>
-      <div class="grid grid-3">
-        <div class="card">
-          <div class="feat-ico">☢</div>
-          <h3>Opponent scouting</h3>
-          <p class="card-sub">Enter any Chess.com or Lichess username. Get their repertoire, weaknesses and a head-to-head edge summary before you ever shake hands.</p>
-        </div>
-        <div class="card">
-          <div class="feat-ico">⚔</div>
-          <h3>Opening drills</h3>
-          <p class="card-sub">Drill one line or your whole repertoire branch. The AI plays the mainlines and sidelines that stress-test your prep.</p>
-        </div>
-        <div class="card">
-          <div class="feat-ico">♞</div>
-          <h3>Human-like difficulty</h3>
-          <p class="card-sub">Built on Maia — a neural network trained to play like humans at 1100–1900 Elo — so blunders look like real blunders, not engine weirdness.</p>
-        </div>
+      <div class="mini-board">
+        <div class="s d"><span class="bp">♜</span></div><div class="s l"><span class="bp">♞</span></div><div class="s d"><span class="bp">♝</span></div><div class="s l"></div><div class="s d"><span class="bp">♚</span></div><div class="s l"></div><div class="s d"></div><div class="s l"><span class="bp">♜</span></div>
+        <div class="s l"><span class="bp">♟</span></div><div class="s d"><span class="bp">♟</span></div><div class="s l"></div><div class="s d"></div><div class="s l"></div><div class="s d"><span class="bp">♛</span></div><div class="s l"><span class="bp">♟</span></div><div class="s d"><span class="bp">♟</span></div>
+        <div class="s d"></div><div class="s l"></div><div class="s d"><span class="bp">♞</span></div><div class="s l"><span class="bp">♟</span></div><div class="s d"></div><div class="s l"><span class="bp">♝</span></div><div class="s d"></div><div class="s l"></div>
+        <div class="s l"></div><div class="s d"></div><div class="s l"></div><div class="s d"></div><div class="s l"><span class="bp">♟</span></div><div class="s d"></div><div class="s l"></div><div class="s d"></div>
+        <div class="s d"></div><div class="s l"></div><div class="s d"></div><div class="s h l"><span class="wp">♙</span></div><div class="s d"><span class="wp">♙</span></div><div class="s l"></div><div class="s d"></div><div class="s l"></div>
+        <div class="s l"></div><div class="s d"></div><div class="s l"><span class="wp">♘</span></div><div class="s d"></div><div class="s l"></div><div class="s d"><span class="wp">♘</span></div><div class="s l"></div><div class="s d"></div>
+        <div class="s d"><span class="wp">♙</span></div><div class="s l"><span class="wp">♙</span></div><div class="s d"><span class="wp">♙</span></div><div class="s l"></div><div class="s d"></div><div class="s l"><span class="wp">♙</span></div><div class="s d"><span class="wp">♙</span></div><div class="s l"><span class="wp">♙</span></div>
+        <div class="s l"><span class="wp">♖</span></div><div class="s d"></div><div class="s l"><span class="wp">♗</span></div><div class="s d"><span class="wp">♕</span></div><div class="s l"><span class="wp">♔</span></div><div class="s d"><span class="wp">♗</span></div><div class="s l"></div><div class="s d"><span class="wp">♖</span></div>
       </div>
-    </section>
-
-    <section class="section card" style="text-align: center; padding: 48px;">
-      <h2>Bring your games. We'll find the leaks.</h2>
-      <p style="max-width: 480px; margin: 12px auto 24px;">Connect your Chess.com or Lichess username and get your first insights report in minutes.</p>
-      <a class="btn btn-primary btn-lg" href="02-auth.html">Create your free account</a>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container">
-      <span>♞ ChessBud</span>
-      <span class="faint">Privacy: only public Chess.com &amp; Lichess data is used, ever.</span>
     </div>
-  </footer>
+  </div>
+</section>
+
+<!-- ════ SECTION 4 ════════════════════════════════════ -->
+<section class="section sec-center">
+  <div class="sec-inner">
+    <div class="sec-num">03</div>
+    <h2 class="sec-heading">Scout. Spar. Win.</h2>
+    <p class="sec-body">Everything you need for deliberate chess practice, in one closed loop.</p>
+    <div class="stats-row">
+      <div><div class="stat-big">4</div><div class="stat-lbl">Progressive<br>Coaching Hints</div></div>
+      <div><div class="stat-big">Live</div><div class="stat-lbl">Mid-Game<br>Director Steering</div></div>
+      <div><div class="stat-big">Ghost</div><div class="stat-lbl">Spar Any<br>Player's Style</div></div>
+    </div>
+    <a class="cta-btn" href="02-auth.html">Start Free Sparring →</a>
+  </div>
+</section>
+
+<footer class="footer">
+  <span>ChessBud design mockups</span>
+  <span><a href="index.html">← All screens</a></span>
+</footer>
+
 </body>
 </html>

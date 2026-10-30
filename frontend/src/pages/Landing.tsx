@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { CookieBanner } from "../components/CookieBanner";
-import { Swords, Search, Shield, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
+import { Swords, Search, Shield, ArrowRight } from "../components/UI/Icons";
+import { FadeIn } from "../components/UI/Motion";
 
 /* ─── fade-up helper — each element gets its own delay ─── */
 function FadeUp({
@@ -19,15 +19,9 @@ function FadeUp({
   children: React.ReactNode;
 }) {
   return (
-    <div className={className} style={style}>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] as const, delay }}
-      >
-        {children}
-      </motion.div>
-    </div>
+    <FadeIn className={className} style={style} delayMs={Math.round(delay * 1000)}>
+      {children}
+    </FadeIn>
   );
 }
 
@@ -42,7 +36,7 @@ function ChessboardOverlay() {
       if ((r + c) % 2 === 0) {
         squares.push(
           <rect
-            key={`${r}-${c}`}
+            key={`${String(r)}-${String(c)}`}
             x={c * squareSize}
             y={r * squareSize}
             width={squareSize}
@@ -133,25 +127,12 @@ export function Landing() {
 
           {/* Badge pill */}
           <FadeUp delay={0} className="relative z-10 mb-8">
-            <motion.div
-              animate={{
-                boxShadow: [
-                  "0 0 0 0 rgba(245,158,11,0)",
-                  "0 0 0 6px rgba(245,158,11,0.12)",
-                  "0 0 0 0 rgba(245,158,11,0)",
-                ],
-              }}
-              transition={{
-                duration: 2.4,
-                ease: "easeInOut" as const,
-                repeat: Infinity,
-                repeatType: "loop" as const,
-              }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/[0.07] text-amber-400 text-xs font-semibold tracking-wide"
+            <div
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/[0.07] text-amber-400 text-xs font-semibold tracking-wide animate-pulse-amber"
             >
               <span>♟</span>
               <span>AI-Powered Deliberate Training</span>
-            </motion.div>
+            </div>
           </FadeUp>
 
           {/* Headline */}
@@ -200,7 +181,7 @@ export function Landing() {
           <FadeUp
             delay={0.6}
             className="relative z-10 flex flex-wrap items-center justify-center gap-2.5 mt-12 pt-10 w-full max-w-2xl"
-            style={{ borderTop: "1px solid rgba(255,255,255,0.06)" } as React.CSSProperties}
+            style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
           >
             {metrics.map(({ label }) => (
               <div
@@ -237,22 +218,12 @@ export function Landing() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {features.map(({ icon: Icon, iconBg, title, description }) => (
-              <motion.div
+              <div
                 key={title}
-                whileHover={{ y: -2 }}
-                transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                className="group rounded-2xl p-7 space-y-4 transition-colors duration-200"
+                className="group rounded-2xl p-7 space-y-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/15"
                 style={{
                   backgroundColor: "#0f1117",
                   border: "1px solid rgba(255,255,255,0.06)",
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.borderColor =
-                    "rgba(255,255,255,0.12)";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.borderColor =
-                    "rgba(255,255,255,0.06)";
                 }}
               >
                 <div className={`p-3 rounded-xl border w-fit ${iconBg}`}>
@@ -262,7 +233,7 @@ export function Landing() {
                   {title}
                 </h3>
                 <p className="text-sm text-slate-500 leading-relaxed">{description}</p>
-              </motion.div>
+              </div>
             ))}
           </div>
         </section>

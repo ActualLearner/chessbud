@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Cookie } from "lucide-react";
+import { Cookie } from "./UI/Icons";
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);

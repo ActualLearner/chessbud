@@ -1,11 +1,11 @@
 import { useState, useEffect, type SyntheticEvent } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, apiBaseUrl } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { CookieBanner } from "../components/CookieBanner";
-import { LogIn, Sparkles } from "lucide-react";
+import { LogIn, Sparkles } from "../components/UI/Icons";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -63,7 +63,7 @@ export function Login() {
     }
   }
 
-  const oauthBase = "https://chessbud-api.azurewebsites.net";
+  const oauthBase = apiBaseUrl;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-500/30 selection:text-amber-200">

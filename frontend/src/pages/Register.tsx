@@ -1,11 +1,11 @@
 import { useState, type SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api } from "../api/client";
+import { api, apiBaseUrl } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { CookieBanner } from "../components/CookieBanner";
-import { UserPlus, Sparkles } from "lucide-react";
+import { UserPlus, Sparkles } from "../components/UI/Icons";
 
 export function Register() {
   const [email, setEmail] = useState("");
@@ -40,7 +40,7 @@ export function Register() {
     }
   }
 
-  const oauthBase = "https://chessbud-api.azurewebsites.net";
+  const oauthBase = apiBaseUrl;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-500/30 selection:text-amber-200">

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
-import { Swords, Search, Sparkles, LogOut, Menu, X } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { Swords, Search, Sparkles, LogOut, Menu, X, Target, BookOpen, BarChart3, Trophy } from "./UI/Icons";
+import { FadeIn } from "./UI/Motion";
 
 export function Navbar() {
   const token = useAuthStore((s) => s.token);
@@ -81,6 +81,42 @@ export function Navbar() {
                     Scouting
                   </span>
                 </Link>
+                <Link
+                  to="/puzzles"
+                  className={navLinkClass(location.pathname.startsWith("/puzzles"))}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5" />
+                    Puzzles
+                  </span>
+                </Link>
+                <Link
+                  to="/openings"
+                  className={navLinkClass(location.pathname.startsWith("/openings"))}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Openings
+                  </span>
+                </Link>
+                <Link
+                  to="/study"
+                  className={navLinkClass(location.pathname.startsWith("/study"))}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5" />
+                    Study Plan
+                  </span>
+                </Link>
+                <Link
+                  to="/analysis"
+                  className={navLinkClass(location.pathname.startsWith("/analysis"))}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    Analysis
+                  </span>
+                </Link>
               </nav>
             )}
           </div>
@@ -146,16 +182,10 @@ export function Navbar() {
       </div>
 
       {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            key="mobile-drawer"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="md:hidden bg-[#09090b] border-t border-white/[0.05] px-4 pb-4 pt-3 space-y-1"
-          >
+      {mobileMenuOpen && (
+        <FadeIn
+          className="md:hidden bg-[#09090b] border-t border-white/[0.05] px-4 pb-4 pt-3 space-y-1"
+        >
             {token && (
               <div className="space-y-0.5 mb-3">
                 <Link
@@ -181,6 +211,38 @@ export function Navbar() {
                 >
                   <Search className="w-4 h-4 text-amber-400/80 shrink-0" />
                   <span>Scouting</span>
+                </Link>
+                <Link
+                  to="/puzzles"
+                  onClick={() => { setMobileMenuOpen(false); }}
+                  className={mobileNavLinkClass(location.pathname.startsWith("/puzzles"))}
+                >
+                  <Target className="w-4 h-4 text-amber-400/80 shrink-0" />
+                  <span>Puzzles</span>
+                </Link>
+                <Link
+                  to="/openings"
+                  onClick={() => { setMobileMenuOpen(false); }}
+                  className={mobileNavLinkClass(location.pathname.startsWith("/openings"))}
+                >
+                  <BookOpen className="w-4 h-4 text-amber-400/80 shrink-0" />
+                  <span>Openings</span>
+                </Link>
+                <Link
+                  to="/study"
+                  onClick={() => { setMobileMenuOpen(false); }}
+                  className={mobileNavLinkClass(location.pathname.startsWith("/study"))}
+                >
+                  <Trophy className="w-4 h-4 text-amber-400/80 shrink-0" />
+                  <span>Study Plan</span>
+                </Link>
+                <Link
+                  to="/analysis"
+                  onClick={() => { setMobileMenuOpen(false); }}
+                  className={mobileNavLinkClass(location.pathname.startsWith("/analysis"))}
+                >
+                  <BarChart3 className="w-4 h-4 text-amber-400/80 shrink-0" />
+                  <span>Analysis</span>
                 </Link>
               </div>
             )}
@@ -231,9 +293,8 @@ export function Navbar() {
                 </div>
               )}
             </div>
-          </motion.div>
+          </FadeIn>
         )}
-      </AnimatePresence>
     </header>
   );
 }
