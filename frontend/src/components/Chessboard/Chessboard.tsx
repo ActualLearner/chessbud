@@ -28,6 +28,14 @@ interface ChessboardProps {
   onMove: (move: MovePayload) => void;
   theme?: BoardTheme;
   allowArrows?: boolean;
+  /** Show file/rank labels on the edge squares. */
+  showCoordinates?: boolean;
+  /** Show dots/rings on the squares the selected piece can move to. */
+  showLegalMoves?: boolean;
+  /** 'q' promotes straight to a queen instead of opening the picker. */
+  autoPromotion?: 'ask' | 'q';
+  /** Which input methods are allowed for moving pieces. */
+  moveInput?: 'both' | 'click' | 'drag';
 }
 
 const THEME_PALETTES: Record<BoardTheme, { light: string; dark: string; lightText: string; darkText: string }> = {
@@ -72,7 +80,13 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   onMove,
   theme = 'walnut',
   allowArrows = true,
+  showCoordinates = true,
+  showLegalMoves = true,
+  autoPromotion = 'ask',
+  moveInput = 'both',
 }) => {
+  const clickEnabled = moveInput !== 'drag';
+  const dragEnabled = moveInput !== 'click';
   const safeFen = fen === 'start' || !fen ? DEFAULT_FEN : fen;
   const chess = useMemo(() => new Chess(safeFen), [safeFen]);
 
@@ -131,16 +145,20 @@ export const Chessboard: React.FC<ChessboardProps> = ({
         piece?.type === 'p' &&
         ((piece.color === 'w' && to.endsWith('8')) || (piece.color === 'b' && to.endsWith('1')));
 
-      if ((isPromotion || isPawnPromotion) && !promoPiece) {
-        setPendingPromotion({ from, to });
-        return;
+      let promotion = promoPiece;
+      if ((isPromotion || isPawnPromotion) && !promotion) {
+        if (autoPromotion !== 'q') {
+          setPendingPromotion({ from, to });
+          return;
+        }
+        promotion = 'q';
       }
 
       try {
         const copy = new Chess(safeFen);
         const moveObj: { from: string; to: string; promotion?: string } = { from, to };
-        if (promoPiece) {
-          moveObj.promotion = promoPiece;
+        if (promotion) {
+          moveObj.promotion = promotion;
         }
         const res = copy.move(moveObj);
 
@@ -158,8 +176,8 @@ export const Chessboard: React.FC<ChessboardProps> = ({
           to,
           san: res.san,
         };
-        if (promoPiece) {
-          payload.promotion = promoPiece;
+        if (promotion) {
+          payload.promotion = promotion;
         }
         onMove(payload);
       } catch (err) {
@@ -170,11 +188,11 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       setLegalMoves([]);
       setPendingPromotion(null);
     },
-    [chess, safeFen, onMove]
+    [chess, safeFen, onMove, autoPromotion]
   );
 
   const handleSquareClick = (square: Square) => {
-    if (disabled || pendingPromotion) return;
+    if (disabled || pendingPromotion || !clickEnabled) return;
 
     // Clear right-click annotations on left click
     if (markedSquares.size > 0 || userArrows.length > 0) {
@@ -213,7 +231,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   };
 
   const handleDragStart = (e: React.DragEvent, square: Square) => {
-    if (disabled || pendingPromotion) {
+    if (disabled || pendingPromotion || !dragEnabled) {
       e.preventDefault();
       return;
     }
@@ -294,14 +312,14 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             const piece = chess.get(square);
             const isLight = (rIdx + fIdx) % 2 === 0;
             const isSelected = selectedSquare === square;
-            const legalMove = legalMoves.find((m) => m.to === square);
+            const legalMove = showLegalMoves ? legalMoves.find((m) => m.to === square) : undefined;
             const isLastMove = lastMove && (lastMove.from === square || lastMove.to === square);
             const isKingInCheck = kingInCheckSquare === square;
             const isHint = hintSquare === square;
             const isMarked = markedSquares.has(square);
 
-            const showFile = rIdx === 7;
-            const showRank = fIdx === 0;
+            const showFile = showCoordinates && rIdx === 7;
+            const showRank = showCoordinates && fIdx === 0;
 
             let overlayColor: string | undefined;
             if (isKingInCheck) overlayColor = 'rgba(239, 68, 68, 0.72)';
@@ -363,7 +381,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
                 {piece && (
                   <div
-                    draggable={!disabled && piece.color === chess.turn()}
+                    draggable={dragEnabled && !disabled && piece.color === chess.turn()}
                     onDragStart={(e) => {
                       handleDragStart(e, square);
                     }}

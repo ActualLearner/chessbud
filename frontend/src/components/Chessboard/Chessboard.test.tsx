@@ -73,4 +73,45 @@ describe('Custom Chessboard Component', () => {
     expect(squares[63]?.getAttribute('data-square')).toBe('a8');
     expect(container.querySelector('line')).toBeTruthy();
   });
+  it('auto-promotes to a queen when autoPromotion is "q"', async () => {
+    const user = userEvent.setup();
+    const onMove = vi.fn();
+    const fen = '4k3/3P4/8/8/8/8/8/4K3 w - - 0 1';
+
+    const { container } = render(<Chessboard fen={fen} onMove={onMove} autoPromotion="q" />);
+    await user.click(container.querySelector('[data-square="d7"]') as HTMLElement);
+    await user.click(container.querySelector('[data-square="d8"]') as HTMLElement);
+
+    expect(screen.queryByRole('dialog', { name: /Promote pawn/i })).not.toBeInTheDocument();
+    expect(onMove).toHaveBeenCalledWith({ from: 'd7', to: 'd8', promotion: 'q', san: 'd8=Q+' });
+  });
+
+  it('hides coordinates when showCoordinates is false', () => {
+    const { container, rerender } = render(<Chessboard fen={DEFAULT_FEN} onMove={vi.fn()} />);
+    const a1 = container.querySelector('[data-square="a1"]') as HTMLElement;
+    expect(a1.textContent).toContain('a');
+
+    rerender(<Chessboard fen={DEFAULT_FEN} onMove={vi.fn()} showCoordinates={false} />);
+    const a1Hidden = container.querySelector('[data-square="a1"]') as HTMLElement;
+    expect(a1Hidden.textContent).not.toContain('1');
+  });
+
+  it('hides legal move markers when showLegalMoves is false', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Chessboard fen={DEFAULT_FEN} onMove={vi.fn()} showLegalMoves={false} />
+    );
+    await user.click(container.querySelector('[data-square="e2"]') as HTMLElement);
+    const e4 = container.querySelector('[data-square="e4"]') as HTMLElement;
+    expect(e4.querySelector('.rounded-full')).toBeNull();
+  });
+
+  it('ignores clicks when only drag input is allowed', async () => {
+    const user = userEvent.setup();
+    const onMove = vi.fn();
+    const { container } = render(<Chessboard fen={DEFAULT_FEN} onMove={onMove} moveInput="drag" />);
+    await user.click(container.querySelector('[data-square="e2"]') as HTMLElement);
+    await user.click(container.querySelector('[data-square="e4"]') as HTMLElement);
+    expect(onMove).not.toHaveBeenCalled();
+  });
 });
