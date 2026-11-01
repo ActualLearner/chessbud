@@ -28,6 +28,10 @@ class SoundManager {
     return this.enabled;
   }
 
+  public setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+  }
+
   public isEnabled(): boolean {
     return this.enabled;
   }
