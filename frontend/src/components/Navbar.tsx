@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
-import { Swords, Search, Sparkles, LogOut, Menu, X, Target, BookOpen, BarChart3, Trophy } from "./UI/Icons";
+import { Swords, Search, Sparkles, LogOut, Menu, X, Target, BookOpen, BarChart3, Trophy, Settings } from "./UI/Icons";
 import { FadeIn } from "./UI/Motion";
 
 export function Navbar() {
@@ -138,6 +138,15 @@ export function Navbar() {
                   </span>
                 </div>
 
+                <Link
+                  to="/settings"
+                  className="p-1.5 text-[#94a3b8] hover:text-white hover:bg-white/[0.04] rounded-lg transition-all"
+                  title="Settings"
+                  aria-label="Settings"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </Link>
+
                 {/* Sign-out */}
                 <button
                   type="button"
@@ -243,6 +252,14 @@ export function Navbar() {
                 >
                   <BarChart3 className="w-4 h-4 text-amber-400/80 shrink-0" />
                   <span>Analysis</span>
+                </Link>
+                <Link
+                  to="/settings"
+                  onClick={() => { setMobileMenuOpen(false); }}
+                  className={mobileNavLinkClass(location.pathname.startsWith("/settings"))}
+                >
+                  <Settings className="w-4 h-4 text-amber-400/80 shrink-0" />
+                  <span>Settings</span>
                 </Link>
               </div>
             )}

@@ -11,6 +11,7 @@ import { PuzzleTrainer } from "./pages/PuzzleTrainer";
 import { OpeningExplorer } from "./pages/OpeningExplorer";
 import { StudyPlan } from "./pages/StudyPlan";
 import { AnalysisBoard } from "./pages/AnalysisBoard";
+import { Settings } from "./pages/Settings";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 function App() {
@@ -29,6 +30,7 @@ function App() {
         <Route path="/study" element={<StudyPlan />} />
         <Route path="/analysis" element={<AnalysisBoard />} />
         <Route path="/games/:gameId" element={<GameReview />} />
+        <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
