@@ -9,6 +9,7 @@ import { formatEvalLabel } from "../utils/eval";
 import { MoveHistory } from "../components/MoveHistory";
 import { Loader2, RotateCcw, ShieldAlert, Sparkles, Swords } from "../components/UI/Icons";
 import { formatOpeningText } from "../utils/openings";
+import { useBoardPreferences } from "../hooks/useBoardPreferences";
 
 const CLASSIFICATION_STYLES: Record<string, string> = {
   best: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -24,6 +25,7 @@ interface TimelineFrame {
 }
 
 export function GameReview() {
+  const { boardProps, lastMoveHighlight } = useBoardPreferences();
   const { gameId } = useParams<{ gameId: string }>();
   const [viewPly, setViewPly] = useState<number>(0);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
@@ -194,8 +196,9 @@ export function GameReview() {
             <Chessboard
               fen={currentFrame.fen}
               orientation={orientation}
+              {...boardProps}
               disabled
-              lastMove={currentFrame.lastMove}
+              lastMove={lastMoveHighlight(currentFrame.lastMove)}
               hintArrow={bestMoveArrow}
               onMove={() => {}}
             />

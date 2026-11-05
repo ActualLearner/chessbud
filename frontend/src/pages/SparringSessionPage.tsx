@@ -12,6 +12,8 @@ import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
 import { launchConfetti } from "../utils/confetti";
 import type { WsHintMessage } from "../types/api";
+import { useBoardPreferences } from "../hooks/useBoardPreferences";
+import { usePreferences, usePreferencesStore } from "../stores/preferences";
 
 interface TimelinePoint {
   fen: string;
@@ -35,8 +37,11 @@ export function SparringSessionPage() {
   const [viewPly, setViewPly] = useState<number>(0);
   const [turn, setTurn] = useState<"white" | "black">("white");
   const [boardOrientation, setBoardOrientation] = useState<"white" | "black">("white");
-  const [boardTheme, setBoardTheme] = useState<BoardTheme>("walnut");
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(soundEffects.isEnabled());
+  const preferences = usePreferences();
+  const setPreference = usePreferencesStore((s) => s.setPreference);
+  const { boardProps, lastMoveHighlight } = useBoardPreferences();
+  const boardTheme = boardProps.theme;
+  const soundEnabled = preferences.soundEnabled;
 
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
   const [result, setResult] = useState<string | null>(null);
@@ -69,9 +74,10 @@ export function SparringSessionPage() {
   const playerColor = sessionData?.player_color ?? "white";
   const midGamePromptingEnabled = sessionData?.mid_game_prompting_enabled ?? false;
 
+  const autoFlipForBlack = preferences.autoFlipForBlack;
   useEffect(() => {
-    setBoardOrientation(playerColor === "black" ? "black" : "white");
-  }, [playerColor]);
+    setBoardOrientation(playerColor === "black" && autoFlipForBlack ? "black" : "white");
+  }, [playerColor, autoFlipForBlack]);
 
   const applyServerEvent = (data: {
     type: string;
@@ -381,7 +387,7 @@ export function SparringSessionPage() {
   };
 
   const handleToggleSound = () => {
-    setSoundEnabled(soundEffects.toggleSound());
+    setPreference("soundEnabled", !soundEnabled);
   };
 
   const modeLabel = sessionData?.mode
@@ -477,7 +483,7 @@ export function SparringSessionPage() {
               aria-label="Board theme"
               value={boardTheme}
               onChange={(e) => {
-                setBoardTheme(e.target.value as BoardTheme);
+                setPreference("boardTheme", e.target.value as BoardTheme);
               }}
               className="bg-[#161b27] border border-white/[0.08] text-[11px] text-slate-300 rounded-lg px-2 py-1 focus:outline-none"
             >
@@ -596,13 +602,15 @@ export function SparringSessionPage() {
               <span className="font-mono">
                 {boardOrientation === "white" ? "Black: Director Engine" : "White: Director Engine"}
               </span>
-              <span className="font-mono text-[11px] text-amber-400/90">
+              {preferences.showMaterial && (
+              <span className="font-mono text-[11px] text-amber-400/90" data-testid="material-balance">
                 {material.diff === 0
                   ? "Equal material"
                   : material.diff > 0
                   ? `White +${String(material.diff)}`
                   : `Black +${String(Math.abs(material.diff))}`}
               </span>
+              )}
             </div>
 
             <div className="w-full max-w-[540px] rounded-2xl p-3 bg-[#0c0a08] border border-amber-900/20 shadow-[0_0_60px_rgba(180,100,20,0.08)] board-wrapper">
@@ -610,10 +618,10 @@ export function SparringSessionPage() {
                 fen={activePoint.fen}
                 orientation={boardOrientation}
                 disabled={isGameOver || !isPlayerTurn || !isViewingLive}
-                lastMove={activePoint.lastMove}
+                {...boardProps}
+                lastMove={lastMoveHighlight(activePoint.lastMove)}
                 hintSquare={hintSquare}
                 hintArrow={hintArrow}
-                theme={boardTheme}
                 onMove={handleBoardMove}
               />
             </div>

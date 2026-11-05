@@ -22,6 +22,7 @@ import {
   type StudyCategory,
   type StudyEntry,
 } from "../data/openingCatalog";
+import { useBoardPreferences } from "../hooks/useBoardPreferences";
 
 interface TimelineFrame {
   fen: string;
@@ -39,6 +40,7 @@ const CATEGORIES: ("All" | StudyCategory)[] = [
 ];
 
 export function OpeningExplorer() {
+  const { boardProps, lastMoveHighlight } = useBoardPreferences();
   const navigate = useNavigate();
   const [category, setCategory] = useState<"All" | StudyCategory>("All");
   const [search, setSearch] = useState("");
@@ -332,7 +334,8 @@ export function OpeningExplorer() {
             <Chessboard
               fen={activeFrame.fen}
               orientation={orientation}
-              lastMove={activeFrame.lastMove}
+              {...boardProps}
+              lastMove={lastMoveHighlight(activeFrame.lastMove)}
               onMove={handleBoardDrop}
             />
           </div>

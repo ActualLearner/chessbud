@@ -24,6 +24,8 @@ import {
 } from "../components/UI/Icons";
 import { formatEvalLabel } from "../utils/eval";
 import { soundEffects } from "../utils/sound";
+import { useBoardPreferences } from "../hooks/useBoardPreferences";
+import { usePreferencesStore } from "../stores/preferences";
 
 type EngineCandidateLine = components["schemas"]["EngineCandidateLine"];
 type AnalyzePgnResponse = components["schemas"]["AnalyzePgnResponse"];
@@ -52,7 +54,11 @@ export function AnalysisBoard() {
   const [moves, setMoves] = useState<string[]>([]);
   const [viewPly, setViewPly] = useState<number>(0);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
-  const [boardTheme, setBoardTheme] = useState<BoardTheme>("walnut");
+  const { boardProps, lastMoveHighlight } = useBoardPreferences();
+  const boardTheme = boardProps.theme;
+  const setBoardTheme = (theme: BoardTheme) => {
+    usePreferencesStore.getState().setPreference("boardTheme", theme);
+  };
 
   const [evalLines, setEvalLines] = useState<EngineCandidateLine[]>([]);
   const [topCp, setTopCp] = useState<number | null>(0);
@@ -345,9 +351,9 @@ export function AnalysisBoard() {
               <Chessboard
                 fen={activeFrame.fen}
                 orientation={orientation}
-                lastMove={activeFrame.lastMove}
+                {...boardProps}
+                lastMove={lastMoveHighlight(activeFrame.lastMove)}
                 hintArrow={bestMoveArrow}
-                theme={boardTheme}
                 onMove={handlePlayMove}
               />
             </div>

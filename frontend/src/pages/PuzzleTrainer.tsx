@@ -17,10 +17,12 @@ import {
 } from "../components/UI/Icons";
 import { launchConfetti } from "../utils/confetti";
 import { soundEffects } from "../utils/sound";
+import { useBoardPreferences } from "../hooks/useBoardPreferences";
 
 type PuzzlePublic = components["schemas"]["PuzzlePublic"];
 
 export function PuzzleTrainer() {
+  const { boardProps, lastMoveHighlight } = useBoardPreferences();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<"all" | "personal" | "unsolved">("all");
@@ -355,10 +357,11 @@ export function PuzzleTrainer() {
                     <Chessboard
                       fen={currentFen}
                       orientation={sideToMove}
+                      {...boardProps}
                       disabled={
                         statusState === "solved" || submitting || currentBoardTurn !== sideToMove
                       }
-                      lastMove={lastMove}
+                      lastMove={lastMoveHighlight(lastMove)}
                       onMove={(mv) => {
                         void handleMove(mv);
                       }}
