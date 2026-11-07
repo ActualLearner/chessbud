@@ -26,6 +26,8 @@ import { formatEvalLabel } from "../utils/eval";
 import { soundEffects } from "../utils/sound";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
 import { usePreferencesStore } from "../stores/preferences";
+import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
+import { ShortcutsHelp } from "../components/ShortcutsHelp";
 
 type EngineCandidateLine = components["schemas"]["EngineCandidateLine"];
 type AnalyzePgnResponse = components["schemas"]["AnalyzePgnResponse"];
@@ -121,24 +123,27 @@ export function AnalysisBoard() {
     };
   }, [activeFrame.fen, autoEval]);
 
-  useEffect(() => {
-    const handleKeys = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "ArrowLeft") {
-        setViewPly((p) => Math.max(0, p - 1));
-      } else if (e.key === "ArrowRight") {
-        setViewPly((p) => Math.min(timeline.length - 1, p + 1));
-      } else if (e.key === "Home") {
-        setViewPly(0);
-      } else if (e.key === "End") {
-        setViewPly(timeline.length - 1);
-      }
-    };
-    window.addEventListener("keydown", handleKeys);
-    return () => {
-      window.removeEventListener("keydown", handleKeys);
-    };
-  }, [timeline.length]);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useBoardHotkeys({
+    onPrevious: () => {
+      setViewPly((p) => Math.max(0, p - 1));
+    },
+    onNext: () => {
+      setViewPly((p) => Math.min(timeline.length - 1, p + 1));
+    },
+    onFirst: () => {
+      setViewPly(0);
+    },
+    onLast: () => {
+      setViewPly(timeline.length - 1);
+    },
+    onFlip: () => {
+      setOrientation((o) => (o === "white" ? "black" : "white"));
+    },
+    onHelp: () => {
+      setShortcutsOpen((open) => !open);
+    },
+  });
 
   const bestMoveArrow = useMemo<BoardArrow | null>(() => {
     if (!showBestArrow || !bestMoveSan) return null;
@@ -572,6 +577,13 @@ export function AnalysisBoard() {
           </section>
         </aside>
       </div>
+      <ShortcutsHelp
+        isOpen={shortcutsOpen}
+        onClose={() => {
+          setShortcutsOpen(false);
+        }}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHelp"]}
+      />
     </div>
   );
 }

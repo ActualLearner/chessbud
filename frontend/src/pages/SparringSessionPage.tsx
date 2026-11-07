@@ -7,12 +7,14 @@ import { useAuthStore } from "../stores/auth";
 import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
 import { MoveHistory } from "../components/MoveHistory";
 import { HintDrawer } from "../components/HintDrawer";
-import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw } from "../components/UI/Icons";
+import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard } from "../components/UI/Icons";
 import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
 import { launchConfetti } from "../utils/confetti";
 import type { WsHintMessage } from "../types/api";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
+import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
+import { ShortcutsHelp } from "../components/ShortcutsHelp";
 import { usePreferences, usePreferencesStore } from "../stores/preferences";
 
 interface TimelinePoint {
@@ -390,6 +392,31 @@ export function SparringSessionPage() {
     setPreference("soundEnabled", !soundEnabled);
   };
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useBoardHotkeys({
+    onPrevious: () => {
+      setViewPly((p) => Math.max(0, p - 1));
+    },
+    onNext: () => {
+      setViewPly((p) => Math.min(moves.length, p + 1));
+    },
+    onFirst: () => {
+      setViewPly(0);
+    },
+    onLast: () => {
+      setViewPly(moves.length);
+    },
+    onFlip: () => {
+      setBoardOrientation((o) => (o === "white" ? "black" : "white"));
+    },
+    onHint: () => {
+      if (isPlayerTurn && !hintLoading) handleRequestHint();
+    },
+    onHelp: () => {
+      setShortcutsOpen((open) => !open);
+    },
+  });
+
   const modeLabel = sessionData?.mode
     ? sessionData.mode
         .replace(/_/g, " ")
@@ -502,6 +529,18 @@ export function SparringSessionPage() {
               aria-label="Flip Board"
             >
               <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShortcutsOpen(true);
+              }}
+              className="p-1.5 rounded-lg border border-white/[0.08] text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] transition"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+            >
+              <Keyboard className="w-3.5 h-3.5" />
             </button>
 
             <button
@@ -754,6 +793,13 @@ export function SparringSessionPage() {
           </aside>
         </main>
       </div>
+      <ShortcutsHelp
+        isOpen={shortcutsOpen}
+        onClose={() => {
+          setShortcutsOpen(false);
+        }}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHint", "onHelp"]}
+      />
     </div>
   );
 }

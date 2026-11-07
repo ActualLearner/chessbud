@@ -10,6 +10,8 @@ import { MoveHistory } from "../components/MoveHistory";
 import { Loader2, RotateCcw, ShieldAlert, Sparkles, Swords } from "../components/UI/Icons";
 import { formatOpeningText } from "../utils/openings";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
+import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
+import { ShortcutsHelp } from "../components/ShortcutsHelp";
 
 const CLASSIFICATION_STYLES: Record<string, string> = {
   best: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -85,23 +87,27 @@ export function GameReview() {
     return frames;
   }, [gameDetail?.moves]);
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") {
-        setViewPly((p) => Math.max(0, p - 1));
-      } else if (e.key === "ArrowRight") {
-        setViewPly((p) => Math.min(timeline.length - 1, p + 1));
-      } else if (e.key === "Home") {
-        setViewPly(0);
-      } else if (e.key === "End") {
-        setViewPly(timeline.length - 1);
-      }
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => {
-      window.removeEventListener("keydown", handleKey);
-    };
-  }, [timeline.length]);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useBoardHotkeys({
+    onPrevious: () => {
+      setViewPly((p) => Math.max(0, p - 1));
+    },
+    onNext: () => {
+      setViewPly((p) => Math.min(timeline.length - 1, p + 1));
+    },
+    onFirst: () => {
+      setViewPly(0);
+    },
+    onLast: () => {
+      setViewPly(timeline.length - 1);
+    },
+    onFlip: () => {
+      setOrientation((o) => (o === "white" ? "black" : "white"));
+    },
+    onHelp: () => {
+      setShortcutsOpen((open) => !open);
+    },
+  });
 
   const currentFrame = timeline[viewPly] ?? timeline[0] ?? { fen: DEFAULT_FEN, lastMove: null };
   const currentEval = viewPly > 0 ? (analysis?.moves[viewPly - 1] ?? null) : null;
@@ -323,6 +329,13 @@ export function GameReview() {
           </div>
         </aside>
       </main>
+      <ShortcutsHelp
+        isOpen={shortcutsOpen}
+        onClose={() => {
+          setShortcutsOpen(false);
+        }}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHelp"]}
+      />
     </div>
   );
 }

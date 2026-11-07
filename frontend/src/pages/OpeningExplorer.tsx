@@ -23,6 +23,8 @@ import {
   type StudyEntry,
 } from "../data/openingCatalog";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
+import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
+import { ShortcutsHelp } from "../components/ShortcutsHelp";
 
 interface TimelineFrame {
   fen: string;
@@ -108,20 +110,27 @@ export function OpeningExplorer() {
     return frames;
   }, [activeRootFen, activeMoves]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "ArrowLeft") {
-        setViewPly((p) => Math.max(0, p - 1));
-      } else if (e.key === "ArrowRight") {
-        setViewPly((p) => Math.min(timeline.length - 1, p + 1));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [timeline.length]);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useBoardHotkeys({
+    onPrevious: () => {
+      setViewPly((p) => Math.max(0, p - 1));
+    },
+    onNext: () => {
+      setViewPly((p) => Math.min(timeline.length - 1, p + 1));
+    },
+    onFirst: () => {
+      setViewPly(0);
+    },
+    onLast: () => {
+      setViewPly(timeline.length - 1);
+    },
+    onFlip: () => {
+      setOrientation((o) => (o === "white" ? "black" : "white"));
+    },
+    onHelp: () => {
+      setShortcutsOpen((open) => !open);
+    },
+  });
 
   const activeFrame = timeline[viewPly] ?? timeline[0] ?? { fen: DEFAULT_FEN, lastMove: null };
 
@@ -542,6 +551,13 @@ export function OpeningExplorer() {
           )}
         </section>
       </div>
+      <ShortcutsHelp
+        isOpen={shortcutsOpen}
+        onClose={() => {
+          setShortcutsOpen(false);
+        }}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHelp"]}
+      />
     </div>
   );
 }
