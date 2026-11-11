@@ -114,4 +114,60 @@ describe('Custom Chessboard Component', () => {
     await user.click(container.querySelector('[data-square="e4"]') as HTMLElement);
     expect(onMove).not.toHaveBeenCalled();
   });
+  describe('premoves', () => {
+    // Black to move after 1.e4; the player has the white pieces.
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+    it('queues a premove while the board is disabled', async () => {
+      const user = userEvent.setup();
+      const onMove = vi.fn();
+      const onPremove = vi.fn();
+      const { container } = render(
+        <Chessboard fen={fen} onMove={onMove} disabled premoveColor="w" onPremove={onPremove} />
+      );
+
+      await user.click(container.querySelector('[data-square="g1"]') as HTMLElement);
+      expect(screen.getAllByTestId('premove-target').length).toBeGreaterThan(0);
+      await user.click(container.querySelector('[data-square="f3"]') as HTMLElement);
+
+      expect(onPremove).toHaveBeenCalledWith({ from: 'g1', to: 'f3' });
+      expect(onMove).not.toHaveBeenCalled();
+    });
+
+    it('does not select opponent pieces for premoves', async () => {
+      const user = userEvent.setup();
+      const onPremove = vi.fn();
+      const { container } = render(
+        <Chessboard fen={fen} onMove={vi.fn()} disabled premoveColor="w" onPremove={onPremove} />
+      );
+      await user.click(container.querySelector('[data-square="e7"]') as HTMLElement);
+      expect(screen.queryAllByTestId('premove-target')).toHaveLength(0);
+    });
+
+    it('highlights the queued premove and cancels it on an empty-square click', async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      const { container } = render(
+        <Chessboard
+          fen={fen}
+          onMove={vi.fn()}
+          disabled
+          premoveColor="w"
+          premove={{ from: 'g1', to: 'f3' }}
+          onPremove={vi.fn()}
+          onCancelPremove={onCancel}
+        />
+      );
+      expect(container.querySelectorAll('[data-premove="true"]')).toHaveLength(2);
+      await user.click(container.querySelector('[data-square="a5"]') as HTMLElement);
+      expect(onCancel).toHaveBeenCalled();
+    });
+
+    it('ignores premove input when no premove color is given', async () => {
+      const user = userEvent.setup();
+      const { container } = render(<Chessboard fen={fen} onMove={vi.fn()} disabled />);
+      await user.click(container.querySelector('[data-square="g1"]') as HTMLElement);
+      expect(screen.queryAllByTestId('premove-target')).toHaveLength(0);
+    });
+  });
 });

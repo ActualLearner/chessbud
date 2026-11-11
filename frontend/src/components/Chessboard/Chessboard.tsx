@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Chess, DEFAULT_FEN, FILES, RANKS, type Square } from '../../chess';
+import { Chess, DEFAULT_FEN, FILES, RANKS, premoveTargets, type Premove, type Square } from '../../chess';
 import { Piece } from './Piece';
 import { soundManager } from '../../utils/sound';
 
@@ -36,6 +36,15 @@ interface ChessboardProps {
   autoPromotion?: 'ask' | 'q';
   /** Which input methods are allowed for moving pieces. */
   moveInput?: 'both' | 'click' | 'drag';
+  /**
+   * When set, the board accepts premoves for this side while it is disabled
+   * because the opponent is to move.
+   */
+  premoveColor?: 'w' | 'b' | null;
+  /** The currently queued premove, highlighted on the board. */
+  premove?: Premove | null;
+  onPremove?: (premove: Premove) => void;
+  onCancelPremove?: () => void;
 }
 
 const THEME_PALETTES: Record<BoardTheme, { light: string; dark: string; lightText: string; darkText: string }> = {
@@ -84,6 +93,10 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   showLegalMoves = true,
   autoPromotion = 'ask',
   moveInput = 'both',
+  premoveColor = null,
+  premove = null,
+  onPremove,
+  onCancelPremove,
 }) => {
   const clickEnabled = moveInput !== 'drag';
   const dragEnabled = moveInput !== 'click';
@@ -96,6 +109,51 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   const [markedSquares, setMarkedSquares] = useState<Set<Square>>(new Set());
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
   const [arrowStart, setArrowStart] = useState<Square | null>(null);
+  const [premoveFrom, setPremoveFrom] = useState<Square | null>(null);
+  const [premoveSquares, setPremoveSquares] = useState<Square[]>([]);
+
+  const premoveActive = disabled && Boolean(premoveColor) && Boolean(onPremove);
+
+  const clearPremoveSelection = useCallback(() => {
+    setPremoveFrom(null);
+    setPremoveSquares([]);
+  }, []);
+
+  const selectPremovePiece = useCallback(
+    (square: Square) => {
+      if (!premoveColor) return;
+      setPremoveFrom(square);
+      setPremoveSquares(premoveTargets(safeFen, square, premoveColor));
+    },
+    [premoveColor, safeFen]
+  );
+
+  const handlePremoveClick = (square: Square) => {
+    if (!premoveColor || !onPremove) return;
+    const piece = chess.get(square);
+    if (premoveFrom) {
+      if (premoveFrom === square) {
+        clearPremoveSelection();
+        return;
+      }
+      if (premoveSquares.includes(square)) {
+        onPremove({ from: premoveFrom, to: square });
+        clearPremoveSelection();
+        return;
+      }
+      if (piece && piece.color === premoveColor) {
+        selectPremovePiece(square);
+        return;
+      }
+      clearPremoveSelection();
+      return;
+    }
+    if (piece && piece.color === premoveColor) {
+      selectPremovePiece(square);
+      return;
+    }
+    if (premove) onCancelPremove?.();
+  };
 
   useEffect(() => {
     setSelectedSquare(null);
@@ -103,6 +161,8 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     setPendingPromotion(null);
     setMarkedSquares(new Set());
     setUserArrows([]);
+    setPremoveFrom(null);
+    setPremoveSquares([]);
   }, [safeFen]);
 
   const kingInCheckSquare = useMemo<Square | null>(() => {
@@ -192,7 +252,11 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   );
 
   const handleSquareClick = (square: Square) => {
-    if (disabled || pendingPromotion || !clickEnabled) return;
+    if (pendingPromotion || !clickEnabled) return;
+    if (disabled) {
+      if (premoveActive) handlePremoveClick(square);
+      return;
+    }
 
     // Clear right-click annotations on left click
     if (markedSquares.size > 0 || userArrows.length > 0) {
@@ -231,6 +295,17 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   };
 
   const handleDragStart = (e: React.DragEvent, square: Square) => {
+    if (premoveActive && dragEnabled && !pendingPromotion) {
+      const own = chess.get(square);
+      if (!own || own.color !== premoveColor) {
+        e.preventDefault();
+        return;
+      }
+      selectPremovePiece(square);
+      e.dataTransfer.setData('text/plain', square);
+      e.dataTransfer.effectAllowed = 'move';
+      return;
+    }
     if (disabled || pendingPromotion || !dragEnabled) {
       e.preventDefault();
       return;
@@ -255,6 +330,15 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     const rawSource = e.dataTransfer.getData('text/plain');
     if (!rawSource) return;
     const sourceSquare = rawSource as Square;
+
+    if (premoveActive) {
+      const targets = premoveColor ? premoveTargets(safeFen, sourceSquare, premoveColor) : [];
+      if (targets.includes(targetSquare)) {
+        onPremove?.({ from: sourceSquare, to: targetSquare });
+      }
+      clearPremoveSelection();
+      return;
+    }
 
     const movesFromSource = chess.moves({ square: sourceSquare, verbose: true });
     const match = movesFromSource.find((m) => m.to === targetSquare);
@@ -313,6 +397,9 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             const isLight = (rIdx + fIdx) % 2 === 0;
             const isSelected = selectedSquare === square;
             const legalMove = showLegalMoves ? legalMoves.find((m) => m.to === square) : undefined;
+            const isPremoveTarget = showLegalMoves && premoveSquares.includes(square);
+            const isQueuedPremove = Boolean(premove && (premove.from === square || premove.to === square));
+            const isPremoveSelected = premoveFrom === square;
             const isLastMove = lastMove && (lastMove.from === square || lastMove.to === square);
             const isKingInCheck = kingInCheckSquare === square;
             const isHint = hintSquare === square;
@@ -323,6 +410,8 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
             let overlayColor: string | undefined;
             if (isKingInCheck) overlayColor = 'rgba(239, 68, 68, 0.72)';
+            else if (isPremoveSelected) overlayColor = 'rgba(56, 189, 248, 0.5)';
+            else if (isQueuedPremove) overlayColor = 'rgba(56, 189, 248, 0.38)';
             else if (isSelected) overlayColor = 'rgba(245, 158, 11, 0.48)';
             else if (isHint) overlayColor = 'rgba(16, 185, 129, 0.45)';
             else if (isMarked) overlayColor = 'rgba(244, 63, 94, 0.45)';
@@ -332,6 +421,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
               <div
                 key={square}
                 data-square={square}
+                data-premove={isQueuedPremove ? 'true' : undefined}
                 onClick={() => {
                   handleSquareClick(square);
                 }}
@@ -379,9 +469,22 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                   </div>
                 )}
 
+                {isPremoveTarget && !legalMove && (
+                  <div
+                    data-testid="premove-target"
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
+                  >
+                    <div className="w-[24%] h-[24%] rounded-full bg-sky-400/40" />
+                  </div>
+                )}
+
                 {piece && (
                   <div
-                    draggable={dragEnabled && !disabled && piece.color === chess.turn()}
+                    draggable={
+                      dragEnabled &&
+                      ((!disabled && piece.color === chess.turn()) ||
+                        (premoveActive && piece.color === premoveColor))
+                    }
                     onDragStart={(e) => {
                       handleDragStart(e, square);
                     }}
