@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Chess, DEFAULT_FEN } from "../chess";
+import { Chess, DEFAULT_FEN, resolvePremove, type Premove } from "../chess";
 import { api } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
@@ -60,6 +60,10 @@ export function SparringSessionPage() {
   const [hintLoading, setHintLoading] = useState<boolean>(false);
   const [hintSquare, setHintSquare] = useState<string | null>(null);
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
+
+  // Premove queued while the engine is thinking
+  const [premove, setPremove] = useState<Premove | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const { data: sessionData } = useQuery({
     queryKey: ["sparring-session", sessionId],
@@ -358,6 +362,34 @@ export function SparringSessionPage() {
     }
   };
 
+  const playerColorCode: "w" | "b" = playerColor === "black" ? "b" : "w";
+  const premovesAllowed = preferences.enablePremoves && !isGameOver && isViewingLive && !isPlayerTurn;
+
+  useEffect(() => {
+    if (!premovesAllowed && !isPlayerTurn) setPremove(null);
+  }, [premovesAllowed, isPlayerTurn]);
+
+  const handleBoardMoveRef = useRef(handleBoardMove);
+  handleBoardMoveRef.current = handleBoardMove;
+
+  useEffect(() => {
+    if (!premove || !isPlayerTurn || isGameOver || !isViewingLive) return;
+    const queued = premove;
+    setPremove(null);
+    const san = resolvePremove(gameRef.current.fen(), queued);
+    if (!san) {
+      setNotice("Premove cancelled: it is no longer legal.");
+      return;
+    }
+    setNotice(null);
+    handleBoardMoveRef.current({
+      from: queued.from,
+      to: queued.to,
+      san,
+      ...(san.includes("=") ? { promotion: queued.promotion ?? "q" } : {}),
+    });
+  }, [premove, isPlayerTurn, isGameOver, isViewingLive]);
+
   const handleRequestHint = () => {
     if (isGameOver || currentTier >= 4) return;
     setError(null);
@@ -408,6 +440,9 @@ export function SparringSessionPage() {
     },
     onFlip: () => {
       setBoardOrientation((o) => (o === "white" ? "black" : "white"));
+    },
+    onCancel: () => {
+      setPremove(null);
     },
     onHint: () => {
       if (isPlayerTurn && !hintLoading) handleRequestHint();
@@ -661,9 +696,44 @@ export function SparringSessionPage() {
                 lastMove={lastMoveHighlight(activePoint.lastMove)}
                 hintSquare={hintSquare}
                 hintArrow={hintArrow}
+                premoveColor={premovesAllowed ? playerColorCode : null}
+                premove={premove}
+                onPremove={(pm) => {
+                  setNotice(null);
+                  setPremove(pm);
+                }}
+                onCancelPremove={() => {
+                  setPremove(null);
+                }}
                 onMove={handleBoardMove}
               />
             </div>
+
+            {premove && (
+              <div
+                data-testid="premove-banner"
+                className="flex items-center gap-3 text-xs text-sky-300 bg-sky-500/10 border border-sky-500/20 px-4 py-2 rounded-xl"
+              >
+                <span>
+                  Premove queued: {premove.from}→{premove.to}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPremove(null);
+                  }}
+                  className="font-bold underline hover:text-sky-200"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+
+            {notice && !premove && (
+              <div role="status" className="text-[11px] text-slate-400">
+                {notice}
+              </div>
+            )}
 
             {!isViewingLive && (
               <div className="flex items-center gap-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-4 py-2 rounded-xl">
@@ -798,7 +868,7 @@ export function SparringSessionPage() {
         onClose={() => {
           setShortcutsOpen(false);
         }}
-        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHint", "onHelp"]}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHint", "onCancel", "onHelp"]}
       />
     </div>
   );

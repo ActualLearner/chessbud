@@ -1,4 +1,5 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MockWebSocket,
@@ -55,5 +56,85 @@ describe("Sparring session quality-of-play", () => {
     usePreferencesStore.getState().setPreference("showMaterial", false);
     await startGame();
     expect(screen.queryByTestId("material-balance")).not.toBeInTheDocument();
+  });
+  function square(container: HTMLElement, sq: string): HTMLElement {
+    const el = container.querySelector(`[data-square="${sq}"]`);
+    if (!el) throw new Error(`square ${sq} missing`);
+    return el as HTMLElement;
+  }
+
+  it("plays a queued premove as soon as the engine replies", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const board = screen.getByTestId("chessboard-container");
+
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    expect(ws.sent().filter((m) => m.type === "move")).toEqual([{ type: "move", san: "e4" }]);
+
+    // Engine to move: queue Nf3.
+    await user.click(square(board, "g1"));
+    await user.click(square(board, "f3"));
+    expect(screen.getByTestId("premove-banner")).toHaveTextContent("g1→f3");
+
+    ws.triggerMessage({
+      type: "move",
+      san: "e5",
+      fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    });
+
+    await waitFor(() => {
+      expect(ws.sent().filter((m) => m.type === "move")).toEqual([
+        { type: "move", san: "e4" },
+        { type: "move", san: "Nf3" },
+      ]);
+    });
+    expect(screen.queryByTestId("premove-banner")).not.toBeInTheDocument();
+  });
+
+  it("drops a premove that became illegal and says so", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const board = screen.getByTestId("chessboard-container");
+
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    // Premove exd5, hoping Black plays ...d5.
+    await user.click(square(board, "e4"));
+    await user.click(square(board, "d5"));
+
+    ws.triggerMessage({
+      type: "move",
+      san: "e5",
+      fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    });
+
+    expect(await screen.findByText(/Premove cancelled/i)).toBeInTheDocument();
+    expect(ws.sent().filter((m) => m.type === "move")).toHaveLength(1);
+  });
+
+  it("cancels a premove with Escape", async () => {
+    const user = userEvent.setup();
+    await startGame();
+    const board = screen.getByTestId("chessboard-container");
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    await user.click(square(board, "g1"));
+    await user.click(square(board, "f3"));
+    expect(screen.getByTestId("premove-banner")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("premove-banner")).not.toBeInTheDocument();
+  });
+
+  it("does not offer premoves when the preference is off", async () => {
+    usePreferencesStore.getState().setPreference("enablePremoves", false);
+    const user = userEvent.setup();
+    await startGame();
+    const board = screen.getByTestId("chessboard-container");
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    await user.click(square(board, "g1"));
+    expect(screen.queryAllByTestId("premove-target")).toHaveLength(0);
   });
 });
