@@ -17,6 +17,8 @@ export interface BoardHotkeyHandlers {
   onHint?: () => void;
   /** Escape: cancel a pending action such as a premove or move confirmation. */
   onCancel?: () => void;
+  /** Enter: confirm a pending move. */
+  onConfirm?: () => void;
 }
 
 export const BOARD_HOTKEYS: { keys: string[]; action: keyof BoardHotkeyHandlers; label: string }[] = [
@@ -26,6 +28,7 @@ export const BOARD_HOTKEYS: { keys: string[]; action: keyof BoardHotkeyHandlers;
   { keys: ["End", "↓"], action: "onLast", label: "Latest position" },
   { keys: ["F"], action: "onFlip", label: "Flip board" },
   { keys: ["H"], action: "onHint", label: "Request a hint" },
+  { keys: ["Enter"], action: "onConfirm", label: "Confirm pending move" },
   { keys: ["Esc"], action: "onCancel", label: "Cancel premove / pending move" },
   { keys: ["?"], action: "onHelp", label: "Show these shortcuts" },
 ];
@@ -42,6 +45,7 @@ const KEY_TO_ACTION: Record<string, keyof BoardHotkeyHandlers> = {
   f: "onFlip",
   h: "onHint",
   Escape: "onCancel",
+  Enter: "onConfirm",
   "?": "onHelp",
 };
 

@@ -137,4 +137,39 @@ describe("Sparring session quality-of-play", () => {
     await user.click(square(board, "g1"));
     expect(screen.queryAllByTestId("premove-target")).toHaveLength(0);
   });
+  it("asks for confirmation before sending a move when enabled", async () => {
+    usePreferencesStore.getState().setPreference("confirmMoves", true);
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const board = screen.getByTestId("chessboard-container");
+
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    expect(screen.getByTestId("confirm-move-bar")).toHaveTextContent("Play e4?");
+    expect(ws.sent().filter((m) => m.type === "move")).toHaveLength(0);
+    // The board previews the move.
+    expect(square(board, "e4").querySelector('[data-piece="wp"]')).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(ws.sent().filter((m) => m.type === "move")).toEqual([{ type: "move", san: "e4" }]);
+    expect(screen.queryByTestId("confirm-move-bar")).not.toBeInTheDocument();
+  });
+
+  it("takes back an unconfirmed move with Escape and confirms with Enter", async () => {
+    usePreferencesStore.getState().setPreference("confirmMoves", true);
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const board = screen.getByTestId("chessboard-container");
+
+    await user.click(square(board, "d2"));
+    await user.click(square(board, "d4"));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("confirm-move-bar")).not.toBeInTheDocument();
+    expect(square(board, "d2").querySelector('[data-piece="wp"]')).not.toBeNull();
+
+    await user.click(square(board, "c2"));
+    await user.click(square(board, "c4"));
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(ws.sent().filter((m) => m.type === "move")).toEqual([{ type: "move", san: "c4" }]);
+  });
 });

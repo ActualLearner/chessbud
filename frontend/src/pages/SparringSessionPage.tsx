@@ -65,6 +65,14 @@ export function SparringSessionPage() {
   const [premove, setPremove] = useState<Premove | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Move waiting for confirmation (when the "Confirm moves" preference is on)
+  const [pendingMove, setPendingMove] = useState<{
+    payload: MovePayload;
+    san: string;
+    fen: string;
+    lastMove: { from: string; to: string };
+  } | null>(null);
+
   const { data: sessionData } = useQuery({
     queryKey: ["sparring-session", sessionId],
     queryFn: async () => {
@@ -328,7 +336,7 @@ export function SparringSessionPage() {
     }
   };
 
-  const handleBoardMove = (movePayload: MovePayload) => {
+  const commitMove = (movePayload: MovePayload) => {
     if (isGameOver || !isPlayerTurn || !isViewingLive) return;
 
     try {
@@ -369,8 +377,9 @@ export function SparringSessionPage() {
     if (!premovesAllowed && !isPlayerTurn) setPremove(null);
   }, [premovesAllowed, isPlayerTurn]);
 
-  const handleBoardMoveRef = useRef(handleBoardMove);
-  handleBoardMoveRef.current = handleBoardMove;
+  // Premoves were already chosen deliberately, so they skip move confirmation.
+  const commitMoveRef = useRef(commitMove);
+  commitMoveRef.current = commitMove;
 
   useEffect(() => {
     if (!premove || !isPlayerTurn || isGameOver || !isViewingLive) return;
@@ -382,13 +391,52 @@ export function SparringSessionPage() {
       return;
     }
     setNotice(null);
-    handleBoardMoveRef.current({
+    commitMoveRef.current({
       from: queued.from,
       to: queued.to,
       san,
       ...(san.includes("=") ? { promotion: queued.promotion ?? "q" } : {}),
     });
   }, [premove, isPlayerTurn, isGameOver, isViewingLive]);
+
+  const handleBoardMove = (movePayload: MovePayload) => {
+    if (isGameOver || !isPlayerTurn || !isViewingLive) return;
+    if (!preferences.confirmMoves) {
+      commitMove(movePayload);
+      return;
+    }
+    try {
+      const preview = new Chess(gameRef.current.fen());
+      const res = preview.move({
+        from: movePayload.from,
+        to: movePayload.to,
+        ...(movePayload.promotion ? { promotion: movePayload.promotion } : {}),
+      });
+      setPendingMove({
+        payload: movePayload,
+        san: res.san,
+        fen: preview.fen(),
+        lastMove: { from: res.from, to: res.to },
+      });
+    } catch {
+      setError("Illegal move attempted.");
+    }
+  };
+
+  useEffect(() => {
+    if (isGameOver) setPendingMove(null);
+  }, [isGameOver]);
+
+  const confirmPendingMove = () => {
+    if (!pendingMove) return;
+    const { payload } = pendingMove;
+    setPendingMove(null);
+    commitMove(payload);
+  };
+
+  const cancelPendingMove = () => {
+    setPendingMove(null);
+  };
 
   const handleRequestHint = () => {
     if (isGameOver || currentTier >= 4) return;
@@ -443,6 +491,10 @@ export function SparringSessionPage() {
     },
     onCancel: () => {
       setPremove(null);
+      setPendingMove(null);
+    },
+    onConfirm: () => {
+      confirmPendingMove();
     },
     onHint: () => {
       if (isPlayerTurn && !hintLoading) handleRequestHint();
@@ -689,11 +741,11 @@ export function SparringSessionPage() {
 
             <div className="w-full max-w-[540px] rounded-2xl p-3 bg-[#0c0a08] border border-amber-900/20 shadow-[0_0_60px_rgba(180,100,20,0.08)] board-wrapper">
               <Chessboard
-                fen={activePoint.fen}
+                fen={pendingMove ? pendingMove.fen : activePoint.fen}
                 orientation={boardOrientation}
-                disabled={isGameOver || !isPlayerTurn || !isViewingLive}
+                disabled={isGameOver || !isPlayerTurn || !isViewingLive || Boolean(pendingMove)}
                 {...boardProps}
-                lastMove={lastMoveHighlight(activePoint.lastMove)}
+                lastMove={pendingMove ? pendingMove.lastMove : lastMoveHighlight(activePoint.lastMove)}
                 hintSquare={hintSquare}
                 hintArrow={hintArrow}
                 premoveColor={premovesAllowed ? playerColorCode : null}
@@ -708,6 +760,33 @@ export function SparringSessionPage() {
                 onMove={handleBoardMove}
               />
             </div>
+
+            {pendingMove && (
+              <div
+                data-testid="confirm-move-bar"
+                className="w-full max-w-[540px] flex items-center justify-between gap-3 text-xs bg-amber-500/10 border border-amber-500/25 px-4 py-2.5 rounded-xl"
+              >
+                <span className="text-amber-200">
+                  Play <strong className="font-mono">{pendingMove.san}</strong>?
+                </span>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={confirmPendingMove}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#09090b] font-bold"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelPendingMove}
+                    className="px-3 py-1.5 rounded-lg border border-white/[0.1] text-slate-300 hover:bg-white/[0.05]"
+                  >
+                    Take back
+                  </button>
+                </span>
+              </div>
+            )}
 
             {premove && (
               <div
@@ -868,7 +947,7 @@ export function SparringSessionPage() {
         onClose={() => {
           setShortcutsOpen(false);
         }}
-        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHint", "onCancel", "onHelp"]}
+        available={["onPrevious", "onNext", "onFirst", "onLast", "onFlip", "onHint", "onConfirm", "onCancel", "onHelp"]}
       />
     </div>
   );
