@@ -17,6 +17,7 @@ from backend.insights.engine import compute_insights
 from backend.players.models import Player
 from backend.scouting.models import ScoutingReport
 from backend.sparring.bias import blend_bias
+from backend.sparring.controls import evaluate_draw_offer, take_back_last_move
 from backend.sparring.models import (
     CreateSparringSessionRequest,
     CreateSparringSessionResponse,
@@ -697,6 +698,60 @@ def _process_resign(
     return {"type": "game_over", "result": result, "reason": "Resignation"}
 
 
+def _san_history(board: chess.Board) -> list[str]:
+    replay = board.root()
+    sans: list[str] = []
+    for move in board.move_stack:
+        sans.append(replay.san(move))
+        replay.push(move)
+    return sans
+
+
+def _process_takeback(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+    move_history: list[str],
+) -> dict[str, object]:
+    outcome = take_back_last_move(board, sparring_session.player_color)
+    if not outcome.ok:
+        return {"type": "takeback_refused", "reason": outcome.reason}
+
+    move_history[:] = _san_history(board)
+    sparring_session.pgn = str(chess.pgn.Game.from_board(board)) if board.move_stack else None
+    db_session.add(sparring_session)
+    db_session.commit()
+    return {
+        "type": "takeback",
+        "fen": board.fen(),
+        "start_fen": board.root().fen(),
+        "moves": list(move_history),
+        "undone": outcome.undone,
+        "turn": "white" if board.turn == chess.WHITE else "black",
+    }
+
+
+def _process_draw_offer(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+    bias: dict[str, object],
+) -> dict[str, object]:
+    decision = evaluate_draw_offer(
+        board,
+        sparring_session.player_color,
+        target_elo=_target_elo_from_bias(bias, sparring_session),
+    )
+    if not decision.accepted:
+        return {"type": "draw_declined", "reason": decision.reason}
+
+    result = "1/2-1/2"
+    pgn_game = chess.pgn.Game.from_board(board)
+    pgn_game.headers["Result"] = result
+    save_completed_game(db_session, sparring_session, str(pgn_game), result)
+    return {"type": "game_over", "result": result, "reason": "Draw by agreement"}
+
+
 async def _process_hint(
     db_session: Session,
     sparring_session: SparringSession,
@@ -841,6 +896,16 @@ async def post_sparring_action(
             events=[_process_resign(db_session, sparring_session, board)]
         )
 
+    if request.type == "takeback":
+        return SparringActionResponse(
+            events=[_process_takeback(db_session, sparring_session, board, move_history)]
+        )
+
+    if request.type == "draw_offer":
+        return SparringActionResponse(
+            events=[_process_draw_offer(db_session, sparring_session, board, bias)]
+        )
+
     if request.type == "prompt":
         if not sparring_session.mid_game_prompting_enabled:
             return SparringActionResponse(
@@ -957,6 +1022,18 @@ async def websocket_sparring(
                         _process_resign(db_session, sparring_session, board)
                     )
                     break
+
+                elif msg_type == "takeback":
+                    await websocket.send_json(
+                        _process_takeback(db_session, sparring_session, board, move_history)
+                    )
+                    current_ply_delivered_tier = 0
+
+                elif msg_type == "draw_offer":
+                    draw_event = _process_draw_offer(db_session, sparring_session, board, bias)
+                    await websocket.send_json(draw_event)
+                    if draw_event["type"] == "game_over":
+                        break
 
                 elif msg_type == "prompt":
                     if not sparring_session.mid_game_prompting_enabled:

@@ -3,6 +3,7 @@ import pytest
 from backend.data_sources.models import PlayerColor
 from backend.sparring import controls
 from backend.sparring.controls import evaluate_draw_offer, take_back_last_move
+from fastapi.testclient import TestClient
 
 
 def _board(*sans: str, fen: str | None = None) -> chess.Board:
@@ -89,3 +90,68 @@ class TestDrawOffer:
         assert decision.accepted
         assert decision.reason == "balanced"
 
+
+def _auth_headers(client: TestClient, email: str) -> dict[str, str]:
+    client.post("/api/auth/register", json={"email": email, "password": "securepassword"})
+    token = client.post(
+        "/api/auth/login", json={"email": email, "password": "securepassword"}
+    ).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _create_session(client: TestClient, headers: dict[str, str]) -> str:
+    res = client.post(
+        "/api/sparring/sessions",
+        headers=headers,
+        json={
+            "mode": "freeform",
+            "relative_difficulty": 0,
+            "mid_game_prompting_enabled": False,
+            "player_color": "white",
+        },
+    )
+    assert res.status_code == 201
+    return str(res.json()["session_id"])
+
+
+def test_takeback_over_websocket(client: TestClient) -> None:
+    headers = _auth_headers(client, "takeback-ws@example.com")
+    session_id = _create_session(client, headers)
+
+    with client.websocket_connect(f"/ws/sparring/{session_id}") as ws:
+        assert ws.receive_json()["type"] == "init"
+        ws.send_json({"type": "move", "san": "e4"})
+        assert ws.receive_json()["san"] == "e4"
+        engine_move = ws.receive_json()
+        assert engine_move["type"] == "move"
+
+        ws.send_json({"type": "takeback"})
+        event = ws.receive_json()
+        assert event["type"] == "takeback"
+        assert event["moves"] == []
+        assert event["undone"] == ["e4", engine_move["san"]]
+        assert event["turn"] == "white"
+        assert event["fen"] == chess.STARTING_FEN
+
+        ws.send_json({"type": "takeback"})
+        assert ws.receive_json() == {"type": "takeback_refused", "reason": "nothing_to_take_back"}
+
+    detail = client.get(f"/api/sparring/sessions/{session_id}", headers=headers).json()
+    assert detail["pgn"] is None
+
+
+def test_takeback_and_draw_offer_over_http(client: TestClient) -> None:
+    headers = _auth_headers(client, "takeback-http@example.com")
+    session_id = _create_session(client, headers)
+    action = f"/api/sparring/sessions/{session_id}/action"
+
+    client.post(action, headers=headers, json={"type": "init"})
+    moved = client.post(action, headers=headers, json={"type": "move", "san": "d4"}).json()
+    assert [e["type"] for e in moved["events"]] == ["move", "move"]
+
+    events = client.post(action, headers=headers, json={"type": "takeback"}).json()["events"]
+    assert events[0]["type"] == "takeback"
+    assert events[0]["moves"] == []
+
+    events = client.post(action, headers=headers, json={"type": "draw_offer"}).json()["events"]
+    assert events == [{"type": "draw_declined", "reason": "too_early"}]
