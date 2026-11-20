@@ -7,7 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
 import { MoveHistory } from "../components/MoveHistory";
 import { HintDrawer } from "../components/HintDrawer";
-import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard } from "../components/UI/Icons";
+import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard, Undo2, Handshake } from "../components/UI/Icons";
 import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
 import { launchConfetti } from "../utils/confetti";
@@ -65,6 +65,11 @@ export function SparringSessionPage() {
   const [premove, setPremove] = useState<Premove | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Takebacks and draw offers
+  const [pendingAction, setPendingAction] = useState<"takeback" | "draw_offer" | null>(null);
+  const [takebacksUsed, setTakebacksUsed] = useState<number>(0);
+  const [drawDeclinedAtPly, setDrawDeclinedAtPly] = useState<number | null>(null);
+
   // Move waiting for confirmation (when the "Confirm moves" preference is on)
   const [pendingMove, setPendingMove] = useState<{
     payload: MovePayload;
@@ -106,6 +111,9 @@ export function SparringSessionPage() {
     move?: string | undefined;
     justification?: string | undefined;
     initial_moves?: string[] | undefined;
+    start_fen?: string | undefined;
+    moves?: string[] | undefined;
+    undone?: string[] | undefined;
   }) => {
     if (data.type === "init" && data.fen) {
       initReceivedRef.current = true;
@@ -200,6 +208,44 @@ export function SparringSessionPage() {
       if (playerWon) {
         launchConfetti();
       }
+    } else if (data.type === "takeback" && data.moves) {
+      const startFen = data.start_fen ?? DEFAULT_FEN;
+      const g = new Chess(startFen);
+      const pts: TimelinePoint[] = [{ fen: startFen, lastMove: null }];
+      for (const san of data.moves) {
+        try {
+          const mv = g.move(san);
+          pts.push({ fen: g.fen(), lastMove: { from: mv.from, to: mv.to } });
+        } catch {
+          break;
+        }
+      }
+      gameRef.current = g;
+      setMoves(g.history());
+      setTimeline(pts);
+      setViewPly(pts.length - 1);
+      setTurn(g.turn() === "w" ? "white" : "black");
+      setCurrentTier(0);
+      setHintSquare(null);
+      setHintArrow(null);
+      setPendingAction(null);
+      setTakebacksUsed((n) => n + 1);
+      setNotice(
+        data.undone && data.undone.length > 0
+          ? `Took back ${data.undone.join(" ")}.`
+          : "Move taken back."
+      );
+    } else if (data.type === "takeback_refused") {
+      setPendingAction(null);
+      setNotice("There is no move of yours to take back yet.");
+    } else if (data.type === "draw_declined") {
+      setPendingAction(null);
+      setDrawDeclinedAtPly(gameRef.current.history().length);
+      setNotice(
+        data.reason === "too_early"
+          ? "Draw declined: it's too early in the game."
+          : "Draw declined: the engine wants to play on."
+      );
     } else if (data.type === "prompt_acknowledged" && data.text) {
       setActivePrompt(data.text);
     } else if (data.type === "error") {
@@ -446,6 +492,31 @@ export function SparringSessionPage() {
       type: "hint_request",
       current_ply_tier: currentTier,
     });
+  };
+
+  const DRAW_RETRY_PLIES = 10;
+  const playerMovesMade = moves.filter((_, idx) =>
+    playerColor === "black" ? idx % 2 === 1 : idx % 2 === 0
+  ).length;
+  const canTakeBack =
+    !isGameOver && isPlayerTurn && isViewingLive && playerMovesMade > 0 && pendingAction === null;
+  const drawCooldown =
+    drawDeclinedAtPly !== null && moves.length - drawDeclinedAtPly < DRAW_RETRY_PLIES;
+  const canOfferDraw =
+    !isGameOver && isPlayerTurn && isViewingLive && !drawCooldown && pendingAction === null;
+
+  const handleTakeback = () => {
+    if (!canTakeBack) return;
+    setPremove(null);
+    setPendingMove(null);
+    setPendingAction("takeback");
+    dispatchMessage({ type: "takeback" });
+  };
+
+  const handleOfferDraw = () => {
+    if (!canOfferDraw) return;
+    setPendingAction("draw_offer");
+    dispatchMessage({ type: "draw_offer" });
   };
 
   const handleResign = () => {
@@ -835,7 +906,7 @@ export function SparringSessionPage() {
           {/* ── Sidebar ────────────────────────────────────────────────────── */}
           <aside className="lg:col-span-5 space-y-4 game-sidebar">
             {/* Controls row */}
-            <div className="flex items-center gap-2.5 game-controls">
+            <div className="flex flex-wrap items-center gap-2.5 game-controls">
               <button
                 type="button"
                 data-testid="hint-button"
@@ -849,6 +920,28 @@ export function SparringSessionPage() {
                     ? `Max Hints Reached (${String(currentTier)}/4)`
                     : `Request Hint (${String(currentTier)}/4)`}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canTakeBack}
+                onClick={handleTakeback}
+                title={takebacksUsed > 0 ? `Takebacks used: ${String(takebacksUsed)}` : "Take back your last move"}
+                className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.98] text-slate-300 disabled:opacity-35 disabled:cursor-not-allowed transition-all"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>Take back</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canOfferDraw}
+                onClick={handleOfferDraw}
+                title={drawCooldown ? "You can offer again in a few moves" : "Offer a draw"}
+                className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.98] text-slate-300 disabled:opacity-35 disabled:cursor-not-allowed transition-all"
+              >
+                <Handshake className="w-3.5 h-3.5" />
+                <span>{pendingAction === "draw_offer" ? "Offering…" : "Draw"}</span>
               </button>
 
               <button

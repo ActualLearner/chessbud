@@ -172,4 +172,57 @@ describe("Sparring session quality-of-play", () => {
     fireEvent.keyDown(window, { key: "Enter" });
     expect(ws.sent().filter((m) => m.type === "move")).toEqual([{ type: "move", san: "c4" }]);
   });
+  it("takes back a move and rebuilds the board from the server's history", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const board = screen.getByTestId("chessboard-container");
+    const takeback = screen.getByRole("button", { name: /Take back/i });
+    expect(takeback).toBeDisabled();
+
+    await user.click(square(board, "e2"));
+    await user.click(square(board, "e4"));
+    ws.triggerMessage({
+      type: "move",
+      san: "e5",
+      fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    });
+    expect(await screen.findByText("e5")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Take back/i }));
+    expect(ws.sent().map((m) => m.type)).toContain("takeback");
+
+    ws.triggerMessage({
+      type: "takeback",
+      fen: START_FEN,
+      start_fen: START_FEN,
+      moves: [],
+      undone: ["e4", "e5"],
+      turn: "white",
+    });
+
+    expect(await screen.findByText("Took back e4 e5.")).toBeInTheDocument();
+    expect(screen.queryByText("e5")).not.toBeInTheDocument();
+    expect(square(board, "e2").querySelector('[data-piece="wp"]')).not.toBeNull();
+  });
+
+  it("offers a draw and waits before allowing another offer after a decline", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const drawButton = screen.getByRole("button", { name: /Draw/i });
+    await user.click(drawButton);
+    expect(ws.sent().map((m) => m.type)).toContain("draw_offer");
+    expect(screen.getByRole("button", { name: /Offering/i })).toBeDisabled();
+
+    ws.triggerMessage({ type: "draw_declined", reason: "too_early" });
+    expect(await screen.findByText(/too early in the game/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Draw/i })).toBeDisabled();
+  });
+
+  it("ends the game when the engine accepts a draw", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    await user.click(screen.getByRole("button", { name: /Draw/i }));
+    ws.triggerMessage({ type: "game_over", result: "1/2-1/2", reason: "Draw by agreement" });
+    expect(await screen.findByTestId("game-over-banner")).toHaveTextContent("Draw by agreement");
+  });
 });
