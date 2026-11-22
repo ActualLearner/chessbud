@@ -23,6 +23,7 @@ from backend.sparring.models import (
     CreateSparringSessionResponse,
     HintEvent,
     OpeningDrillInfo,
+    RematchRequest,
     SparringActionRequest,
     SparringActionResponse,
     SparringMode,
@@ -505,6 +506,58 @@ def get_sparring_session(
             detail="Sparring session not found",
         )
     return res
+
+
+@router.post(
+    "/sessions/{session_id}/rematch",
+    response_model=CreateSparringSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def rematch_sparring_session(
+    session_id: uuid.UUID,
+    request: RematchRequest,
+    current_player: Annotated[Player, Depends(get_current_player)],
+    session: Annotated[Session, Depends(get_session)],
+) -> CreateSparringSessionResponse:
+    """Start a new session with the same settings, optionally swapping colours."""
+    original = session.exec(
+        select(SparringSession).where(
+            SparringSession.id == session_id,
+            SparringSession.player_id == current_player.id,
+        )
+    ).first()
+    if not original:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sparring session not found",
+        )
+
+    color = original.player_color
+    if request.swap_colors:
+        color = PlayerColor.black if color == PlayerColor.white else PlayerColor.white
+
+    opening: OpeningDrillInfo | None = None
+    if original.opening_eco and original.opening_name and original.opening_pgn:
+        opening = OpeningDrillInfo(
+            eco=original.opening_eco,
+            name=original.opening_name,
+            pgn=original.opening_pgn,
+        )
+
+    new_request = CreateSparringSessionRequest(
+        mode=original.mode,
+        focus_area=original.focus_area,
+        relative_difficulty=original.relative_difficulty,
+        pre_game_prompt=original.pre_game_prompt,
+        mid_game_prompting_enabled=original.mid_game_prompting_enabled,
+        player_color=color,
+        scouting_report_id=original.scouting_report_id,
+        opponent_submode=original.opponent_submode,
+        scouted_username=original.scouted_username,
+        initial_fen=original.initial_fen,
+        opening=opening,
+    )
+    return await create_sparring_session(new_request, current_player, session)
 
 
 async def _load_board_and_bias(

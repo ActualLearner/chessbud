@@ -84,6 +84,10 @@ class CreateSparringSessionRequest(SparringSessionBase):
     opening: OpeningDrillInfo | None = None
 
 
+class RematchRequest(SQLModel):
+    swap_colors: bool = False
+
+
 class CreateSparringSessionResponse(SQLModel):
     session_id: uuid.UUID
     director_bias: dict[str, object] | None = None
