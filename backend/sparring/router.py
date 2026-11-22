@@ -1,7 +1,7 @@
 import io
 import json
 import uuid
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 import chess
 import chess.pgn
@@ -30,7 +30,15 @@ from backend.sparring.models import (
     SparringSessionSummary,
 )
 from backend.sparring.service import save_completed_game
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from sqlmodel import Session, select
 
 router = APIRouter(prefix="/api/sparring", tags=["sparring"])
@@ -425,41 +433,59 @@ async def create_sparring_session(
     )
 
 
-def _count_pgn_moves(pgn_text: str | None) -> int:
+def _pgn_progress(pgn_text: str | None) -> tuple[int, str | None]:
+    """Return (ply count, current FEN) for a stored session PGN."""
     if not pgn_text:
-        return 0
+        return 0, None
     pgn_game = chess.pgn.read_game(io.StringIO(pgn_text))
     if not pgn_game:
-        return 0
-    return sum(1 for _ in pgn_game.mainline_moves())
+        return 0, None
+    board = pgn_game.board()
+    plies = 0
+    for move in pgn_game.mainline_moves():
+        board.push(move)
+        plies += 1
+    return plies, board.fen()
+
+
+SessionStatusFilter = Literal["all", "active", "finished"]
 
 
 @router.get("/sessions", response_model=list[SparringSessionSummary])
 def list_sparring_sessions(
     current_player: Annotated[Player, Depends(get_current_player)],
     session: Annotated[Session, Depends(get_session)],
+    status_filter: Annotated[SessionStatusFilter, Query(alias="status")] = "all",
 ) -> list[SparringSessionSummary]:
     rows = session.exec(
         select(SparringSession).where(SparringSession.player_id == current_player.id)
     ).all()
+    if status_filter == "active":
+        rows = [r for r in rows if r.result is None]
+    elif status_filter == "finished":
+        rows = [r for r in rows if r.result is not None]
     ordered = sorted(rows, key=lambda s: s.created_at, reverse=True)
-    return [
-        SparringSessionSummary(
-            id=s.id,
-            mode=s.mode,
-            focus_area=s.focus_area,
-            relative_difficulty=s.relative_difficulty,
-            player_color=s.player_color,
-            scouted_username=s.scouted_username,
-            opening_eco=s.opening_eco,
-            opening_name=s.opening_name,
-            result=s.result,
-            move_count=_count_pgn_moves(s.pgn),
-            created_at=s.created_at,
-            ended_at=s.ended_at,
+    summaries: list[SparringSessionSummary] = []
+    for s in ordered[:30]:
+        plies, current_fen = _pgn_progress(s.pgn)
+        summaries.append(
+            SparringSessionSummary(
+                id=s.id,
+                mode=s.mode,
+                focus_area=s.focus_area,
+                relative_difficulty=s.relative_difficulty,
+                player_color=s.player_color,
+                scouted_username=s.scouted_username,
+                opening_eco=s.opening_eco,
+                opening_name=s.opening_name,
+                result=s.result,
+                move_count=plies,
+                current_fen=current_fen,
+                created_at=s.created_at,
+                ended_at=s.ended_at,
+            )
         )
-        for s in ordered[:30]
-    ]
+    return summaries
 
 
 @router.get("/sessions/{session_id}", response_model=SparringSession)

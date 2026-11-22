@@ -63,6 +63,7 @@ class SparringSessionSummary(SQLModel):
     opening_name: str | None = None
     result: str | None = None
     move_count: int = 0
+    current_fen: str | None = None
     created_at: datetime
     ended_at: datetime | None = None
 
