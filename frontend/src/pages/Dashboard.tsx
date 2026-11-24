@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ConnectAccountModal } from "../components/ConnectAccountModal";
 import { InsightsView } from "../components/InsightsView";
+import { ContinueGames } from "../components/ContinueGames";
 import {
   Swords,
   Search,
@@ -210,6 +211,8 @@ export function Dashboard() {
           </button>
         </div>
       </header>
+
+      <ContinueGames />
 
       {/* ── Data Sources Card ── */}
       <section

@@ -465,6 +465,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sparring/sessions/{session_id}/rematch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rematch Sparring Session
+         * @description Start a new session with the same settings, optionally swapping colours.
+         */
+        post: operations["rematch_sparring_session_api_sparring_sessions__session_id__rematch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sparring/sessions/{session_id}/action": {
         parameters: {
             query?: never;
@@ -1273,6 +1293,14 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** RematchRequest */
+        RematchRequest: {
+            /**
+             * Swap Colors
+             * @default false
+             */
+            swap_colors: boolean;
+        };
         /**
          * ScoutingPlatform
          * @enum {string}
@@ -1428,6 +1456,8 @@ export interface components {
              * @default 0
              */
             move_count: number;
+            /** Current Fen */
+            current_fen?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2262,7 +2292,9 @@ export interface operations {
     };
     list_sparring_sessions_api_sparring_sessions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: "all" | "active" | "finished";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2276,6 +2308,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SparringSessionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2331,6 +2372,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SparringSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rematch_sparring_session_api_sparring_sessions__session_id__rematch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RematchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateSparringSessionResponse"];
                 };
             };
             /** @description Validation Error */
