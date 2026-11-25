@@ -7,7 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
 import { MoveHistory } from "../components/MoveHistory";
 import { HintDrawer } from "../components/HintDrawer";
-import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard, Undo2, Handshake } from "../components/UI/Icons";
+import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard, Undo2, Handshake, Repeat } from "../components/UI/Icons";
 import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
 import { launchConfetti } from "../utils/confetti";
@@ -22,7 +22,16 @@ interface TimelinePoint {
   lastMove: { from: string; to: string } | null;
 }
 
+/**
+ * Keyed by session id so that navigating to another session (for example a
+ * rematch) starts from fresh state instead of reusing the finished game's.
+ */
 export function SparringSessionPage() {
+  const { sessionId } = useParams<{ sessionId: string }>();
+  return <SparringSessionView key={sessionId ?? "none"} />;
+}
+
+function SparringSessionView() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -519,6 +528,27 @@ export function SparringSessionPage() {
     dispatchMessage({ type: "draw_offer" });
   };
 
+  const [rematchLoading, setRematchLoading] = useState<boolean>(false);
+  const handleRematch = async (swapColors: boolean) => {
+    if (!sessionId || rematchLoading) return;
+    setRematchLoading(true);
+    try {
+      const res = await api.POST("/api/sparring/sessions/{session_id}/rematch", {
+        params: { path: { session_id: sessionId } },
+        body: { swap_colors: swapColors },
+      });
+      if (res.data?.session_id) {
+        void navigate(`/sparring/${res.data.session_id}`);
+      } else {
+        setError("Could not start a rematch.");
+      }
+    } catch {
+      setError("Could not start a rematch.");
+    } finally {
+      setRematchLoading(false);
+    }
+  };
+
   const handleResign = () => {
     if (isGameOver) return;
     dispatchMessage({
@@ -766,10 +796,31 @@ export function SparringSessionPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 game-over-actions">
+                <div className="flex flex-wrap items-center gap-3 game-over-actions">
                   <button
                     type="button"
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-[#09090b] shadow-lg shadow-amber-500/20 transition-all btn-primary"
+                    disabled={rematchLoading}
+                    onClick={() => {
+                      void handleRematch(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-[#09090b] shadow-lg shadow-amber-500/20 disabled:opacity-50 transition-all"
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                    Rematch
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rematchLoading}
+                    onClick={() => {
+                      void handleRematch(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 active:scale-[0.98] disabled:opacity-50 transition-all"
+                  >
+                    Swap colours
+                  </button>
+                  <button
+                    type="button"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.98] text-white/70 hover:text-white/90 transition-all btn-primary"
                     onClick={() => {
                       void navigate("/sparring");
                     }}

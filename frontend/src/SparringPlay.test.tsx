@@ -9,6 +9,7 @@ import {
   renderSession,
 } from "./test/sparringHarness";
 import { usePreferencesStore } from "./stores/preferences";
+import { api } from "./api/client";
 
 describe("Sparring session quality-of-play", () => {
   beforeEach(() => {
@@ -224,5 +225,27 @@ describe("Sparring session quality-of-play", () => {
     await user.click(screen.getByRole("button", { name: /Draw/i }));
     ws.triggerMessage({ type: "game_over", result: "1/2-1/2", reason: "Draw by agreement" });
     expect(await screen.findByTestId("game-over-banner")).toHaveTextContent("Draw by agreement");
+  });
+  it("starts a rematch with swapped colours from the game-over banner", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    const post = vi.spyOn(api, "POST").mockResolvedValue({
+      data: { session_id: "99999999-2222-3333-4444-555555555555" },
+      error: undefined,
+      response: new Response(),
+    });
+
+    ws.triggerMessage({ type: "game_over", result: "0-1", reason: "Resignation" });
+    await user.click(await screen.findByRole("button", { name: /Swap colours/i }));
+
+    expect(post).toHaveBeenCalledWith("/api/sparring/sessions/{session_id}/rematch", {
+      params: { path: { session_id: "11111111-2222-3333-4444-555555555555" } },
+      body: { swap_colors: true },
+    });
+    // The page remounts for the new session and opens a fresh socket.
+    await waitFor(() => {
+      expect(MockWebSocket.instances.at(-1)?.url).toContain("99999999-2222-3333-4444-555555555555");
+    });
+    expect(screen.queryByTestId("game-over-banner")).not.toBeInTheDocument();
   });
 });
