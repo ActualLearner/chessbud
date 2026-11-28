@@ -25,9 +25,10 @@ import {
 import { formatEvalLabel } from "../utils/eval";
 import { soundEffects } from "../utils/sound";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
-import { usePreferencesStore } from "../stores/preferences";
+import { usePreferences, usePreferencesStore } from "../stores/preferences";
 import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
+import { CapturedPieces } from "../components/CapturedPieces";
 
 type EngineCandidateLine = components["schemas"]["EngineCandidateLine"];
 type AnalyzePgnResponse = components["schemas"]["AnalyzePgnResponse"];
@@ -57,6 +58,7 @@ export function AnalysisBoard() {
   const [viewPly, setViewPly] = useState<number>(0);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
   const { boardProps, lastMoveHighlight } = useBoardPreferences();
+  const showMaterial = usePreferences().showMaterial;
   const boardTheme = boardProps.theme;
   const setBoardTheme = (theme: BoardTheme) => {
     usePreferencesStore.getState().setPreference("boardTheme", theme);
@@ -361,6 +363,12 @@ export function AnalysisBoard() {
                 hintArrow={bestMoveArrow}
                 onMove={handlePlayMove}
               />
+              {showMaterial && (
+                <div className="flex items-center justify-between mt-2 px-1">
+                  <CapturedPieces fen={activeFrame.fen} side={orientation === "white" ? "black" : "white"} />
+                  <CapturedPieces fen={activeFrame.fen} side={orientation} />
+                </div>
+              )}
             </div>
           </div>
         </div>

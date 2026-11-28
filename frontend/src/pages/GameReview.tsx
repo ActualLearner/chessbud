@@ -12,6 +12,8 @@ import { formatOpeningText } from "../utils/openings";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
 import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
+import { CapturedPieces } from "../components/CapturedPieces";
+import { usePreferences } from "../stores/preferences";
 
 const CLASSIFICATION_STYLES: Record<string, string> = {
   best: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -28,6 +30,7 @@ interface TimelineFrame {
 
 export function GameReview() {
   const { boardProps, lastMoveHighlight } = useBoardPreferences();
+  const showMaterial = usePreferences().showMaterial;
   const { gameId } = useParams<{ gameId: string }>();
   const [viewPly, setViewPly] = useState<number>(0);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
@@ -208,6 +211,12 @@ export function GameReview() {
               hintArrow={bestMoveArrow}
               onMove={() => {}}
             />
+            {showMaterial && (
+              <div className="flex items-center justify-between mt-2 px-1">
+                <CapturedPieces fen={currentFrame.fen} side={orientation === "white" ? "black" : "white"} />
+                <CapturedPieces fen={currentFrame.fen} side={orientation} />
+              </div>
+            )}
           </div>
         </div>
 

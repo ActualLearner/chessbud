@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Chess, DEFAULT_FEN, resolvePremove, type Premove } from "../chess";
@@ -15,6 +15,7 @@ import type { WsHintMessage } from "../types/api";
 import { useBoardPreferences } from "../hooks/useBoardPreferences";
 import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
+import { CapturedPieces } from "../components/CapturedPieces";
 import { usePreferences, usePreferencesStore } from "../stores/preferences";
 
 interface TimelinePoint {
@@ -611,13 +612,11 @@ function SparringSessionView() {
         .replace(/\b\w/g, (c) => c.toUpperCase())
     : "Freeform";
 
-  const material = useMemo(() => {
-    try {
-      return new Chess(activePoint.fen).materialBalance();
-    } catch {
-      return { white: 0, black: 0, diff: 0 };
-    }
-  }, [activePoint.fen]);
+  const topSide: "white" | "black" = boardOrientation === "white" ? "black" : "white";
+  const bottomSide: "white" | "black" = boardOrientation;
+  const sideLabel = (side: "white" | "black") =>
+    `${side === "white" ? "White" : "Black"}: ${side === playerColor ? "You" : "Director Engine"}`;
+  const displayedFen = pendingMove ? pendingMove.fen : activePoint.fen;
 
   return (
     <div className="min-h-screen bg-[#09090b] sparring-session-page">
@@ -848,22 +847,18 @@ function SparringSessionView() {
           <div className="lg:col-span-7 flex flex-col items-center space-y-3">
             <div className="w-full max-w-[540px] flex items-center justify-between text-xs text-slate-400 px-1">
               <span className="font-mono">
-                {boardOrientation === "white" ? "Black: Director Engine" : "White: Director Engine"}
+                {sideLabel(topSide)}
               </span>
               {preferences.showMaterial && (
-              <span className="font-mono text-[11px] text-amber-400/90" data-testid="material-balance">
-                {material.diff === 0
-                  ? "Equal material"
-                  : material.diff > 0
-                  ? `White +${String(material.diff)}`
-                  : `Black +${String(Math.abs(material.diff))}`}
-              </span>
+                <span data-testid="material-balance">
+                  <CapturedPieces fen={displayedFen} side={topSide} />
+                </span>
               )}
             </div>
 
             <div className="w-full max-w-[540px] rounded-2xl p-3 bg-[#0c0a08] border border-amber-900/20 shadow-[0_0_60px_rgba(180,100,20,0.08)] board-wrapper">
               <Chessboard
-                fen={pendingMove ? pendingMove.fen : activePoint.fen}
+                fen={displayedFen}
                 orientation={boardOrientation}
                 disabled={isGameOver || !isPlayerTurn || !isViewingLive || Boolean(pendingMove)}
                 {...boardProps}
@@ -881,6 +876,11 @@ function SparringSessionView() {
                 }}
                 onMove={handleBoardMove}
               />
+            </div>
+
+            <div className="w-full max-w-[540px] flex items-center justify-between text-xs text-slate-400 px-1">
+              <span className="font-mono">{sideLabel(bottomSide)}</span>
+              {preferences.showMaterial && <CapturedPieces fen={displayedFen} side={bottomSide} />}
             </div>
 
             {pendingMove && (
