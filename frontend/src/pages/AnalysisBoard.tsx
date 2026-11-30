@@ -29,6 +29,7 @@ import { usePreferences, usePreferencesStore } from "../stores/preferences";
 import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
 import { CapturedPieces } from "../components/CapturedPieces";
+import { parseMoveParam } from "../utils/gameExport";
 
 type EngineCandidateLine = components["schemas"]["EngineCandidateLine"];
 type AnalyzePgnResponse = components["schemas"]["AnalyzePgnResponse"];
@@ -54,8 +55,10 @@ export function AnalysisBoard() {
     initialParamFen && validateFen(initialParamFen).valid ? initialParamFen : DEFAULT_FEN;
 
   const [rootFen, setRootFen] = useState<string>(startFen);
-  const [moves, setMoves] = useState<string[]>([]);
-  const [viewPly, setViewPly] = useState<number>(0);
+  const [moves, setMoves] = useState<string[]>(() =>
+    parseMoveParam(startFen, searchParams.get("moves"))
+  );
+  const [viewPly, setViewPly] = useState<number>(() => moves.length);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
   const { boardProps, lastMoveHighlight } = useBoardPreferences();
   const showMaterial = usePreferences().showMaterial;
