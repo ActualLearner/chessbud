@@ -17,6 +17,7 @@ import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
 import { CapturedPieces } from "../components/CapturedPieces";
 import { usePreferences, usePreferencesStore } from "../stores/preferences";
+import { GameExportMenu } from "../components/GameExportMenu";
 
 interface TimelinePoint {
   fen: string;
@@ -1068,6 +1069,21 @@ function SparringSessionView() {
                 </form>
               </section>
             )}
+
+            <GameExportMenu
+              moves={moves}
+              startFen={timeline[0]?.fen ?? DEFAULT_FEN}
+              currentFen={displayedFen}
+              result={result}
+              headers={{
+                Event: "ChessBud sparring",
+                White: playerColor === "white" ? "You" : "Director Engine",
+                Black: playerColor === "black" ? "You" : "Director Engine",
+                ECO: sessionData?.opening_eco ?? null,
+                Opening: sessionData?.opening_name ?? null,
+              }}
+              filenameParts={["sparring", playerColor, "vs", "engine"]}
+            />
 
             {/* Move History with ply stepping */}
             <div className="h-[270px]">

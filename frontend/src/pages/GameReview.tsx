@@ -14,6 +14,7 @@ import { useBoardHotkeys } from "../hooks/useBoardHotkeys";
 import { ShortcutsHelp } from "../components/ShortcutsHelp";
 import { CapturedPieces } from "../components/CapturedPieces";
 import { usePreferences } from "../stores/preferences";
+import { GameExportMenu } from "../components/GameExportMenu";
 
 const CLASSIFICATION_STYLES: Record<string, string> = {
   best: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -322,6 +323,18 @@ export function GameReview() {
               </div>
             </div>
           )}
+
+          <GameExportMenu
+            moves={gameDetail.moves}
+            currentFen={currentFrame.fen}
+            headers={{
+              White: gameDetail.player_color === "white" ? "You" : "Opponent",
+              Black: gameDetail.player_color === "black" ? "You" : "Opponent",
+              ECO: gameDetail.opening_eco ?? null,
+              Opening: gameDetail.opening_name ?? null,
+            }}
+            filenameParts={["review", gameDetail.opening_name ?? ""]}
+          />
 
           <div className="h-[290px]">
             <MoveHistory
