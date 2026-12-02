@@ -30,7 +30,7 @@ from backend.sparring.models import (
     SparringSession,
     SparringSessionSummary,
 )
-from backend.sparring.service import save_completed_game
+from backend.sparring.service import find_saved_game, save_completed_game
 from fastapi import (
     APIRouter,
     Depends,
@@ -603,6 +603,20 @@ def _target_elo_from_bias(
     return 1500 + sparring_session.relative_difficulty
 
 
+def _ended_session_event(
+    db_session: Session, sparring_session: SparringSession
+) -> dict[str, object]:
+    event: dict[str, object] = {
+        "type": "game_over",
+        "result": sparring_session.result,
+        "reason": "Game ended",
+    }
+    saved = find_saved_game(db_session, sparring_session)
+    if saved:
+        event["game_id"] = str(saved.id)
+    return event
+
+
 def _is_player_turn(board: chess.Board, sparring_session: SparringSession) -> bool:
     return (
         board.turn == chess.WHITE and sparring_session.player_color == PlayerColor.white
@@ -618,13 +632,7 @@ async def _init_session_events(
     bias: dict[str, object],
 ) -> tuple[list[dict[str, object]], bool]:
     if sparring_session.result:
-        return [
-            {
-                "type": "game_over",
-                "result": sparring_session.result,
-                "reason": "Game ended",
-            }
-        ], True
+        return [_ended_session_event(db_session, sparring_session)], True
 
     events: list[dict[str, object]] = [
         {
@@ -710,8 +718,15 @@ async def _process_move_turn(
         reason = _get_game_over_reason(board)
         pgn_game = chess.pgn.Game.from_board(board)
         pgn_game.headers["Result"] = result
-        save_completed_game(db_session, sparring_session, str(pgn_game), result)
-        events.append({"type": "game_over", "result": result, "reason": reason})
+        saved_game = save_completed_game(db_session, sparring_session, str(pgn_game), result)
+        events.append(
+            {
+                "type": "game_over",
+                "result": result,
+                "reason": reason,
+                "game_id": str(saved_game.id),
+            }
+        )
         return events, True, bias, pending_bias, blend_factor
 
     active_bias: dict[str, Any] = dict(bias)
@@ -754,8 +769,15 @@ async def _process_move_turn(
         reason = _get_game_over_reason(board)
         pgn_game = chess.pgn.Game.from_board(board)
         pgn_game.headers["Result"] = result
-        save_completed_game(db_session, sparring_session, str(pgn_game), result)
-        events.append({"type": "game_over", "result": result, "reason": reason})
+        saved_game = save_completed_game(db_session, sparring_session, str(pgn_game), result)
+        events.append(
+            {
+                "type": "game_over",
+                "result": result,
+                "reason": reason,
+                "game_id": str(saved_game.id),
+            }
+        )
         return events, True, next_bias, next_pending, next_blend
 
     pgn_game = chess.pgn.Game.from_board(board)
@@ -773,8 +795,13 @@ def _process_resign(
     result = "0-1" if sparring_session.player_color == PlayerColor.white else "1-0"
     pgn_game = chess.pgn.Game.from_board(board)
     pgn_game.headers["Result"] = result
-    save_completed_game(db_session, sparring_session, str(pgn_game), result)
-    return {"type": "game_over", "result": result, "reason": "Resignation"}
+    saved_game = save_completed_game(db_session, sparring_session, str(pgn_game), result)
+    return {
+        "type": "game_over",
+        "result": result,
+        "reason": "Resignation",
+        "game_id": str(saved_game.id),
+    }
 
 
 def _san_history(board: chess.Board) -> list[str]:
@@ -827,8 +854,13 @@ def _process_draw_offer(
     result = "1/2-1/2"
     pgn_game = chess.pgn.Game.from_board(board)
     pgn_game.headers["Result"] = result
-    save_completed_game(db_session, sparring_session, str(pgn_game), result)
-    return {"type": "game_over", "result": result, "reason": "Draw by agreement"}
+    saved_game = save_completed_game(db_session, sparring_session, str(pgn_game), result)
+    return {
+        "type": "game_over",
+        "result": result,
+        "reason": "Draw by agreement",
+        "game_id": str(saved_game.id),
+    }
 
 
 async def _process_hint(
@@ -941,13 +973,7 @@ async def post_sparring_action(
 
     if sparring_session.result:
         return SparringActionResponse(
-            events=[
-                {
-                    "type": "game_over",
-                    "result": sparring_session.result,
-                    "reason": "Game ended",
-                }
-            ]
+            events=[_ended_session_event(db_session, sparring_session)]
         )
 
     if request.type == "move":

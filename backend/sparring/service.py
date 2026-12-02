@@ -13,7 +13,8 @@ def save_completed_game(
     sparring_session: SparringSession,
     pgn_text: str,
     result: str,
-) -> None:
+) -> Game:
+    """Store the finished game on the session and as a reviewable Game row."""
     sparring_session.pgn = pgn_text
     sparring_session.result = result
     sparring_session.ended_at = datetime.now(UTC)
@@ -53,6 +54,7 @@ def save_completed_game(
         existing_game.opening_eco = eco
         existing_game.opening_name = opening_name
         session_db.add(existing_game)
+        saved = existing_game
     else:
         new_game = Game(
             player_id=sparring_session.player_id,
@@ -66,4 +68,17 @@ def save_completed_game(
             played_at=sparring_session.ended_at or datetime.now(UTC),
         )
         session_db.add(new_game)
+        saved = new_game
     session_db.commit()
+    session_db.refresh(saved)
+    return saved
+
+
+def find_saved_game(session_db: Session, sparring_session: SparringSession) -> Game | None:
+    """The Game row created when this sparring session finished, if any."""
+    return session_db.exec(
+        select(Game).where(
+            Game.player_id == sparring_session.player_id,
+            Game.external_id == f"sparring-{sparring_session.id}",
+        )
+    ).first()
