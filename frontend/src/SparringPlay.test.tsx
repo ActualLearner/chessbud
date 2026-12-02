@@ -248,4 +248,26 @@ describe("Sparring session quality-of-play", () => {
     });
     expect(screen.queryByTestId("game-over-banner")).not.toBeInTheDocument();
   });
+  it("links to the saved game's review after the game ends", async () => {
+    const user = userEvent.setup();
+    const ws = await startGame();
+    ws.triggerMessage({
+      type: "game_over",
+      result: "0-1",
+      reason: "Resignation",
+      game_id: "abcdabcd-0000-0000-0000-000000000001",
+    });
+    await user.click(await screen.findByRole("button", { name: /Review game/i }));
+    // The harness only routes /sparring/:id, so leaving it unmounts the session page.
+    await waitFor(() => {
+      expect(screen.queryByTestId("game-over-banner")).not.toBeInTheDocument();
+    });
+  });
+
+  it("hides the review link when the server sends no game id", async () => {
+    const ws = await startGame();
+    ws.triggerMessage({ type: "game_over", result: "0-1", reason: "Resignation" });
+    await screen.findByTestId("game-over-banner");
+    expect(screen.queryByRole("button", { name: /Review game/i })).not.toBeInTheDocument();
+  });
 });

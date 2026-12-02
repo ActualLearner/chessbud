@@ -7,7 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import { Chessboard, type BoardArrow, type BoardTheme, type MovePayload } from "../components/Chessboard/Chessboard";
 import { MoveHistory } from "../components/MoveHistory";
 import { HintDrawer } from "../components/HintDrawer";
-import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard, Undo2, Handshake, Repeat } from "../components/UI/Icons";
+import { Swords, Flag, Lightbulb, Trophy, Sparkles, X, Volume2, VolumeX, RotateCcw, Keyboard, Undo2, Handshake, Repeat, BarChart3 } from "../components/UI/Icons";
 import { FadeIn, ScalePop } from "../components/UI/Motion";
 import { soundEffects } from "../utils/sound";
 import { launchConfetti } from "../utils/confetti";
@@ -59,6 +59,7 @@ function SparringSessionView() {
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
   const [result, setResult] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
+  const [savedGameId, setSavedGameId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Mid-game prompting state
@@ -125,6 +126,7 @@ function SparringSessionView() {
     start_fen?: string | undefined;
     moves?: string[] | undefined;
     undone?: string[] | undefined;
+    game_id?: string | undefined;
   }) => {
     if (data.type === "init" && data.fen) {
       initReceivedRef.current = true;
@@ -212,6 +214,7 @@ function SparringSessionView() {
       setIsGameOver(true);
       setResult(data.result ?? null);
       setReason(data.reason ?? null);
+      setSavedGameId(data.game_id ?? null);
       soundEffects.playGameOver();
       const playerWon =
         (playerColor === "white" && data.result === "1-0") ||
@@ -797,6 +800,18 @@ function SparringSessionView() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 game-over-actions">
+                  {savedGameId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigate(`/games/${savedGameId}`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 active:scale-[0.98] transition-all"
+                    >
+                      <BarChart3 className="w-3.5 h-3.5" />
+                      Review game
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={rematchLoading}
