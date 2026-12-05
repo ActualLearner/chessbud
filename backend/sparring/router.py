@@ -837,6 +837,37 @@ def _process_takeback(
     }
 
 
+def _process_timeout(
+    db_session: Session,
+    sparring_session: SparringSession,
+    board: chess.Board,
+) -> dict[str, object]:
+    """The player's clock ran out.
+
+    Under the usual rule the game is drawn instead of lost when the engine could
+    not possibly checkmate with the material it has left.
+    """
+    engine_color = (
+        chess.BLACK if sparring_session.player_color == PlayerColor.white else chess.WHITE
+    )
+    if board.has_insufficient_material(engine_color):
+        result = "1/2-1/2"
+        reason = "Timeout vs insufficient material"
+    else:
+        result = "0-1" if sparring_session.player_color == PlayerColor.white else "1-0"
+        reason = "Lost on time"
+    pgn_game = chess.pgn.Game.from_board(board)
+    pgn_game.headers["Result"] = result
+    pgn_game.headers["Termination"] = "time forfeit"
+    saved_game = save_completed_game(db_session, sparring_session, str(pgn_game), result)
+    return {
+        "type": "game_over",
+        "result": result,
+        "reason": reason,
+        "game_id": str(saved_game.id),
+    }
+
+
 def _process_draw_offer(
     db_session: Session,
     sparring_session: SparringSession,
@@ -1006,6 +1037,11 @@ async def post_sparring_action(
             events=[_process_takeback(db_session, sparring_session, board, move_history)]
         )
 
+    if request.type == "timeout":
+        return SparringActionResponse(
+            events=[_process_timeout(db_session, sparring_session, board)]
+        )
+
     if request.type == "draw_offer":
         return SparringActionResponse(
             events=[_process_draw_offer(db_session, sparring_session, board, bias)]
@@ -1133,6 +1169,12 @@ async def websocket_sparring(
                         _process_takeback(db_session, sparring_session, board, move_history)
                     )
                     current_ply_delivered_tier = 0
+
+                elif msg_type == "timeout":
+                    await websocket.send_json(
+                        _process_timeout(db_session, sparring_session, board)
+                    )
+                    break
 
                 elif msg_type == "draw_offer":
                     draw_event = _process_draw_offer(db_session, sparring_session, board, bias)
