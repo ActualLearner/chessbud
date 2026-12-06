@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { validateFen } from "../chess";
 import { Swords, BookOpen } from "../components/UI/Icons";
+import { TIME_CONTROL_PRESETS, createClock, saveClock, timeControlFromId } from "../utils/clock";
 
 const ENDGAME_FEN_PRESETS: { label: string; fen: string; color: PlayerColor }[] = [
   {
@@ -118,6 +119,7 @@ export function SparringSetup() {
   const openingSelectId = useId();
   const difficultyId = useId();
   const colorId = useId();
+  const clockId = useId();
   const promptId = useId();
   const midGameId = useId();
 
@@ -148,6 +150,7 @@ export function SparringSetup() {
   const [showTooltip, setShowTooltip] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [clockPreset, setClockPreset] = useState("none");
 
   const { data: openingsList } = useQuery({
     queryKey: ["openings"],
@@ -234,6 +237,10 @@ export function SparringSetup() {
       });
 
       if (res.data) {
+        const control = timeControlFromId(clockPreset);
+        if (control) {
+          saveClock(res.data.session_id, { control, state: createClock(control) });
+        }
         void navigate(`/sparring/${res.data.session_id}`);
       } else {
         setError("Failed to create sparring session. Please try again.");
@@ -486,6 +493,22 @@ export function SparringSetup() {
           >
             <option value="white">White (You move first)</option>
             <option value="black">Black (Engine moves first)</option>
+          </select>
+        </div>
+
+        <div className="form-group space-y-2">
+          <label htmlFor={clockId} className="block text-xs">
+            Clock
+          </label>
+          <select
+            id={clockId}
+            value={clockPreset}
+            onChange={(e) => { setClockPreset(e.target.value); }}
+            className="clock-select w-full rounded-xl px-4 py-2.5 text-sm"
+          >
+            {TIME_CONTROL_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>{preset.label}</option>
+            ))}
           </select>
         </div>
 

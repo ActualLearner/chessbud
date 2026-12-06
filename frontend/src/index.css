@@ -5,6 +5,14 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --clock-surface: #161b27;
+    --clock-ink: #94a3b8;
+    --clock-active-surface: #1e2536;
+    --clock-active-ink: #e2e8f0;
+    --clock-border: #475569;
+    --clock-low-surface: #3a1b22;
+    --clock-low-ink: #fda4af;
+    --clock-low-border: #9f4357;
   }
 
   body {
@@ -50,6 +58,42 @@
   :focus-visible {
     outline: 2px solid rgba(245, 158, 11, 0.5);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .clock-select {
+    color: var(--clock-active-ink);
+    background: var(--clock-surface);
+    border: 1px solid var(--clock-border);
+  }
+
+  .chess-clock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 5.5rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    background: var(--clock-surface);
+    color: var(--clock-ink);
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .chess-clock[data-running="true"] {
+    border-color: var(--clock-border);
+    background: var(--clock-active-surface);
+    color: var(--clock-active-ink);
+  }
+
+  .chess-clock[data-low-time="true"] {
+    border-color: var(--clock-low-border);
+    background: var(--clock-low-surface);
+    color: var(--clock-low-ink);
   }
 }
 

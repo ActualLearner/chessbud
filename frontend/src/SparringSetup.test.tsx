@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { SparringSetup } from "./pages/SparringSetup";
+import { api } from "./api/client";
+import * as clock from "./utils/clock";
 
 function renderSparringSetup(initialEntries: string[] = ["/sparring"]) {
   const qc = new QueryClient({
@@ -21,6 +23,39 @@ function renderSparringSetup(initialEntries: string[] = ["/sparring"]) {
 }
 
 describe("SparringSetup Component", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("defaults to no clock and stores a chosen control after creating a session", async () => {
+    const user = userEvent.setup();
+    const sessionId = "11111111-2222-3333-4444-555555555555";
+    const post = vi.spyOn(api, "POST").mockResolvedValue({
+      data: { session_id: sessionId }, error: undefined, response: new Response(),
+    });
+    const save = vi.spyOn(clock, "saveClock");
+    renderSparringSetup();
+    expect(screen.getByLabelText("Clock")).toHaveValue("none");
+    await user.selectOptions(screen.getByLabelText("Clock"), "5+3");
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /Start Sparring/i }));
+
+    const control = { initialMs: 300_000, incrementMs: 3_000 };
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith(sessionId, {
+        control, state: clock.createClock(control),
+      });
+    });
+    expect(post).toHaveBeenCalledWith("/api/sparring/sessions", {
+      body: {
+        mode: "freeform", focus_area: null, relative_difficulty: 0,
+        pre_game_prompt: null, mid_game_prompting_enabled: true, player_color: "white",
+        opening: null, scouting_report_id: null, opponent_submode: null,
+      },
+    });
+  });
+
   it("enables mid-game prompting by default in freeform mode", () => {
     renderSparringSetup(["/sparring"]);
 
