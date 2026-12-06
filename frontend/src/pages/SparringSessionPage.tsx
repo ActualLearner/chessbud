@@ -18,6 +18,9 @@ import { ShortcutsHelp } from "../components/ShortcutsHelp";
 import { CapturedPieces } from "../components/CapturedPieces";
 import { usePreferences, usePreferencesStore } from "../stores/preferences";
 import { GameExportMenu } from "../components/GameExportMenu";
+import { ChessClock } from "../components/ChessClock";
+import { useSparringClock } from "../hooks/useSparringClock";
+import { timeLeft, type ClockSide } from "../utils/clock";
 
 interface TimelinePoint {
   fen: string;
@@ -104,6 +107,13 @@ function SparringSessionView() {
 
   const playerColor = sessionData?.player_color ?? "white";
   const midGamePromptingEnabled = sessionData?.mid_game_prompting_enabled ?? false;
+  const clock = useSparringClock(sessionId, sessionData?.player_color ?? null, () => {
+    dispatchMessage({ type: "timeout" });
+  });
+  const updateTurn = (side: ClockSide) => {
+    clock.updateTurn(side);
+    setTurn(side);
+  };
 
   const autoFlipForBlack = preferences.autoFlipForBlack;
   useEffect(() => {
@@ -146,13 +156,13 @@ function SparringSessionView() {
         setMoves(g.history());
         setTimeline(pts);
         setViewPly(pts.length - 1);
-        setTurn(g.turn() === "w" ? "white" : "black");
+        updateTurn(g.turn() === "w" ? "white" : "black");
       } else {
         gameRef.current.load(data.fen);
         setTimeline([{ fen: data.fen, lastMove: null }]);
         setMoves([]);
         setViewPly(0);
-        if (data.turn) setTurn(data.turn);
+        updateTurn(data.turn ?? (gameRef.current.turn() === "w" ? "white" : "black"));
       }
     } else if (data.type === "move" && data.fen && data.san) {
       const sanText = data.san;
@@ -175,7 +185,7 @@ function SparringSessionView() {
       }
 
       const updatedFen = gameRef.current.fen();
-      setTurn(gameRef.current.turn() === "w" ? "white" : "black");
+      updateTurn(gameRef.current.turn() === "w" ? "white" : "black");
       setMoves((prev) => {
         const next = [...prev, sanText];
         setViewPly(next.length);
@@ -210,6 +220,7 @@ function SparringSessionView() {
         setError("You must unlock the previous hint tier first.");
       }
     } else if (data.type === "game_over") {
+      clock.finish();
       setHintLoading(false);
       setIsGameOver(true);
       setResult(data.result ?? null);
@@ -238,7 +249,7 @@ function SparringSessionView() {
       setMoves(g.history());
       setTimeline(pts);
       setViewPly(pts.length - 1);
-      setTurn(g.turn() === "w" ? "white" : "black");
+      updateTurn(g.turn() === "w" ? "white" : "black");
       setCurrentTier(0);
       setHintSquare(null);
       setHintArrow(null);
@@ -397,7 +408,7 @@ function SparringSessionView() {
   };
 
   const commitMove = (movePayload: MovePayload) => {
-    if (isGameOver || !isPlayerTurn || !isViewingLive) return;
+    if (isGameOver || !isPlayerTurn || !isViewingLive || clock.checkFlag()) return;
 
     try {
       const moveInput: { from: string; to: string; promotion?: string } = {
@@ -410,7 +421,7 @@ function SparringSessionView() {
       const res = gameRef.current.move(moveInput);
       const newFen = gameRef.current.fen();
 
-      setTurn(gameRef.current.turn() === "w" ? "white" : "black");
+      updateTurn(gameRef.current.turn() === "w" ? "white" : "black");
       setMoves((prev) => {
         const next = [...prev, res.san];
         setViewPly(next.length);
@@ -431,7 +442,7 @@ function SparringSessionView() {
   };
 
   const playerColorCode: "w" | "b" = playerColor === "black" ? "b" : "w";
-  const premovesAllowed = preferences.enablePremoves && !isGameOver && isViewingLive && !isPlayerTurn;
+  const premovesAllowed = preferences.enablePremoves && !isGameOver && !clock.flagged && isViewingLive && !isPlayerTurn;
 
   useEffect(() => {
     if (!premovesAllowed && !isPlayerTurn) setPremove(null);
@@ -460,7 +471,7 @@ function SparringSessionView() {
   }, [premove, isPlayerTurn, isGameOver, isViewingLive]);
 
   const handleBoardMove = (movePayload: MovePayload) => {
-    if (isGameOver || !isPlayerTurn || !isViewingLive) return;
+    if (isGameOver || !isPlayerTurn || !isViewingLive || clock.checkFlag()) return;
     if (!preferences.confirmMoves) {
       commitMove(movePayload);
       return;
@@ -861,22 +872,31 @@ function SparringSessionView() {
         <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start game-container">
           {/* ── Board Column ───────────────────────────────────────────────── */}
           <div className="lg:col-span-7 flex flex-col items-center space-y-3">
-            <div className="w-full max-w-[540px] flex items-center justify-between text-xs text-slate-400 px-1">
-              <span className="font-mono">
+            <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+              <span>
                 {sideLabel(topSide)}
               </span>
-              {preferences.showMaterial && (
-                <span data-testid="material-balance">
-                  <CapturedPieces fen={displayedFen} side={topSide} />
-                </span>
-              )}
+              <div className="flex items-center gap-3 ml-auto">
+                {preferences.showMaterial && (
+                  <span data-testid="material-balance">
+                    <CapturedPieces fen={displayedFen} side={topSide} />
+                  </span>
+                )}
+                {clock.state && (
+                  <ChessClock
+                    side={topSide}
+                    remainingMs={timeLeft(clock.state, topSide, clock.now)}
+                    running={clock.state.running === topSide}
+                  />
+                )}
+              </div>
             </div>
 
             <div className="w-full max-w-[540px] rounded-2xl p-3 bg-[#0c0a08] border border-amber-900/20 shadow-[0_0_60px_rgba(180,100,20,0.08)] board-wrapper">
               <Chessboard
                 fen={displayedFen}
                 orientation={boardOrientation}
-                disabled={isGameOver || !isPlayerTurn || !isViewingLive || Boolean(pendingMove)}
+                disabled={isGameOver || clock.flagged || !isPlayerTurn || !isViewingLive || Boolean(pendingMove)}
                 {...boardProps}
                 lastMove={pendingMove ? pendingMove.lastMove : lastMoveHighlight(activePoint.lastMove)}
                 hintSquare={hintSquare}
@@ -894,9 +914,18 @@ function SparringSessionView() {
               />
             </div>
 
-            <div className="w-full max-w-[540px] flex items-center justify-between text-xs text-slate-400 px-1">
-              <span className="font-mono">{sideLabel(bottomSide)}</span>
-              {preferences.showMaterial && <CapturedPieces fen={displayedFen} side={bottomSide} />}
+            <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+              <span>{sideLabel(bottomSide)}</span>
+              <div className="flex items-center gap-3 ml-auto">
+                {preferences.showMaterial && <CapturedPieces fen={displayedFen} side={bottomSide} />}
+                {clock.state && (
+                  <ChessClock
+                    side={bottomSide}
+                    remainingMs={timeLeft(clock.state, bottomSide, clock.now)}
+                    running={clock.state.running === bottomSide}
+                  />
+                )}
+              </div>
             </div>
 
             {pendingMove && (

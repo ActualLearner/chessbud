@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MockWebSocket,
+  SESSION_ID,
   START_FEN,
   latestSocket,
   mockSessionDetail,
@@ -10,6 +11,7 @@ import {
 } from "./test/sparringHarness";
 import { usePreferencesStore } from "./stores/preferences";
 import { api } from "./api/client";
+import { createClock, loadClock, saveClock, startClock } from "./utils/clock";
 
 describe("Sparring session quality-of-play", () => {
   beforeEach(() => {
@@ -18,6 +20,11 @@ describe("Sparring session quality-of-play", () => {
     vi.stubGlobal("WebSocket", MockWebSocket);
     localStorage.clear();
     usePreferencesStore.getState().resetPreferences();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   async function startGame() {
@@ -269,5 +276,155 @@ describe("Sparring session quality-of-play", () => {
     ws.triggerMessage({ type: "game_over", result: "0-1", reason: "Resignation" });
     await screen.findByTestId("game-over-banner");
     expect(screen.queryByRole("button", { name: /Review game/i })).not.toBeInTheDocument();
+  });
+
+  describe("chess clocks", () => {
+    const control = { initialMs: 300_000, incrementMs: 3_000 };
+
+    beforeEach(() => {
+      // Leave setTimeout real so React Query and Testing Library can settle.
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date("2026-12-06T18:00:00+03:00"));
+    });
+
+    function advance(ms: number) {
+      act(() => { vi.advanceTimersByTime(ms); });
+    }
+
+    it("has no clocks or ticking timer without a stored control", async () => {
+      const ws = await startGame();
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+      expect(vi.getTimerCount()).toBe(0);
+      advance(600_000);
+      expect(ws.sent()).toEqual([]);
+    });
+
+    it("renders both stored clocks and follows the board orientation", async () => {
+      saveClock(SESSION_ID, { control, state: createClock(control) });
+      await startGame();
+      const white = screen.getByRole("timer", { name: "White clock" });
+      const black = screen.getByRole("timer", { name: "Black clock" });
+      expect(white).toHaveTextContent("5:00");
+      expect(white).toHaveTextContent("Running");
+      expect(black).toHaveTextContent("Paused");
+      expect(black.compareDocumentPosition(white) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.keyDown(window, { key: "f" });
+      const flippedWhite = screen.getByRole("timer", { name: "White clock" });
+      const flippedBlack = screen.getByRole("timer", { name: "Black clock" });
+      expect(flippedWhite.compareDocumentPosition(flippedBlack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(flippedWhite).toHaveTextContent("Running");
+    });
+
+    it("banks elapsed time and increments once per move, including optimistic echoes", async () => {
+      saveClock(SESSION_ID, { control, state: createClock(control) });
+      const ws = await startGame();
+      advance(10_000);
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("4:50");
+      const board = screen.getByTestId("chessboard-container");
+      fireEvent.click(square(board, "e2"));
+      fireEvent.click(square(board, "e4"));
+      expect(loadClock(SESSION_ID)?.state).toMatchObject({
+        running: "black", remaining: { white: 293_000, black: 300_000 },
+      });
+      ws.triggerMessage({
+        type: "move", san: "e4",
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+      });
+      advance(2_000);
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("4:53");
+      ws.triggerMessage({
+        type: "move", san: "e5",
+        fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      });
+      expect(loadClock(SESSION_ID)?.state).toMatchObject({
+        running: "white", remaining: { white: 293_000, black: 301_000 },
+      });
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      advance(1_000);
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("4:52");
+    });
+
+    it("sends one timeout and stops ticking when the player's clock flags", async () => {
+      const short = { initialMs: 1_000, incrementMs: 5_000 };
+      saveClock(SESSION_ID, { control: short, state: createClock(short) });
+      const ws = await startGame();
+      advance(1_200);
+      expect(ws.sent()).toEqual([{ type: "timeout" }]);
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("0:00.0");
+      expect(loadClock(SESSION_ID)?.state.running).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      advance(10_000);
+      expect(ws.sent()).toEqual([{ type: "timeout" }]);
+      ws.triggerMessage({ type: "game_over", result: "0-1", reason: "Lost on time" });
+      expect(loadClock(SESSION_ID)).toBeNull();
+    });
+
+    it("rejects a move after the flag even before the next timer tick", async () => {
+      const short = { initialMs: 1_000, incrementMs: 5_000 };
+      saveClock(SESSION_ID, { control: short, state: createClock(short) });
+      const ws = await startGame();
+      vi.setSystemTime(Date.now() + 1_100);
+      const board = screen.getByTestId("chessboard-container");
+      fireEvent.click(square(board, "e2"));
+      fireEvent.click(square(board, "e4"));
+      expect(ws.sent()).toEqual([{ type: "timeout" }]);
+      expect(loadClock(SESSION_ID)?.state.remaining.white).toBe(0);
+    });
+
+    it("pauses and clears a finished session without later sending a timeout", async () => {
+      saveClock(SESSION_ID, { control, state: createClock(control) });
+      const ws = await startGame();
+      advance(10_000);
+      ws.triggerMessage({ type: "game_over", result: "1/2-1/2", reason: "Draw by agreement" });
+      expect(loadClock(SESSION_ID)).toBeNull();
+      const white = screen.getByRole("timer", { name: "White clock" });
+      expect(white).toHaveTextContent("Paused");
+      advance(600_000);
+      expect(white).toHaveTextContent("4:50");
+      expect(ws.sent()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("resumes a stored running clock without resetting time or adding an increment", async () => {
+      saveClock(SESSION_ID, {
+        control, state: startClock(createClock(control), "white", Date.now() - 60_000),
+      });
+      await startGame();
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("4:00");
+      advance(2_000);
+      expect(screen.getByRole("timer", { name: "White clock" })).toHaveTextContent("3:58");
+    });
+
+    it("keeps every clock press in a batched HTTP init and times out Black over HTTP", async () => {
+      const short = { initialMs: 1_000, incrementMs: 3_000 };
+      saveClock(SESSION_ID, { control: short, state: createClock(short) });
+      mockSessionDetail({ player_color: "black" });
+      const post = vi.spyOn(api, "POST").mockResolvedValueOnce({
+        data: { events: [
+          { type: "init", fen: START_FEN, turn: "white", initial_moves: [] },
+          { type: "move", san: "e4", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" },
+        ] }, error: undefined, response: new Response(),
+      }).mockResolvedValue({
+        data: { events: [{ type: "game_over", result: "1-0", reason: "Lost on time" }] },
+        error: undefined, response: new Response(),
+      });
+      renderSession();
+      await screen.findByText("Black: You");
+      act(() => { latestSocket().onerror?.(); });
+      await waitFor(() => {
+        expect(loadClock(SESSION_ID)?.state).toMatchObject({
+          running: "black", remaining: { white: 4_000, black: 1_000 },
+        });
+      });
+      advance(1_200);
+      await screen.findByTestId("game-over-banner");
+      const timeouts = post.mock.calls.filter(([, options]) =>
+        options?.body && "type" in options.body && options.body.type === "timeout"
+      );
+      expect(timeouts).toHaveLength(1);
+      expect(loadClock(SESSION_ID)).toBeNull();
+      advance(10_000);
+      expect(post).toHaveBeenCalledTimes(2);
+    });
   });
 });
